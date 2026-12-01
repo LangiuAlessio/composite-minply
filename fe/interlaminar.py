@@ -23,14 +23,12 @@ recovered peak interlaminar stresses. Reuses the orthotropic `layer` material fr
 from __future__ import annotations
 import os, re, subprocess, tempfile, shutil
 
-from fe.ccx_bin import CCX          # a single default for the ccx binary (audit F12)
+from fe.ccx_bin import CCX          # the single default for the ccx binary
 LX, LY = 100.0, 50.0
 PLY_T = 0.1
-# Orthotropic ply: SINGLE SOURCE OF TRUTH in the registry, not re-typed here. This module was
-# the third independent copy of the constants (the first is the registry, the second was in
-# optimisers/constrained_search.py, already hooked to the registry on 26/08): a tweak to one
-# of the copies made the solid's material diverge SILENTLY from the shell's, i.e. Q, peel and
-# panels B/C from the campaign. The assert below pins the bytes of the decks shipped so far.
+# Orthotropic ply: taken from the registry (fe/materials.py), the same source as the shell in
+# optimisers/constrained_search.py, so that the solid's material cannot diverge silently from the
+# shell's (Q, peel and panels B/C of the pitfalls figure depend on it).
 from fe.materials import get_material
 _LAMINA = get_material("canale2018")
 E1, E2, NU12, G12 = _LAMINA["E1"], _LAMINA["E2"], _LAMINA["nu12"], _LAMINA["G12"]
@@ -140,17 +138,10 @@ def solid_buckling_factor(seq, axial, side, nx=20, ny=10, nbuck=2, ply_t=None):
 def _parse_stress_grid(frd, nx, ny, nz):
     """Return sig[i][j][k] = (sxx,syy,szz,sxy,syz,szx) on the (nx+1,ny+1,nz+1) node grid.
 
-    ⚠️ This function used to extract the node number with `int(line.split()[1])`, and it was WRONG
-    in a way that did not announce itself. The CalculiX .frd is fixed-column (1X,A2,I10,6E12.5):
-    a NEGATIVE first value fills all 12 characters of the field and sticks to the node
-    field, so that `split()[1]` returns "2556-1.26360E-01", `int()` raises ValueError and the
-    row was discarded with a `continue`. The cell stayed at the 0.0 of the initialisation, i.e.
-    a perfectly legitimate stress, which the downstream equilibrium recovery consumes without
-    noticing. In a compressive STRESS block the first value is sigma_xx: exactly the nodes that
-    matter were lost. Measured on a real .frd of the bundle: 0 nodes extracted out of
-    50,000 from the rows with a negative first value, against 50,000 out of 50,000 with slicing.
-    `fe/frd_parse._read_block` already documented this trap and avoided it: this was an
-    independent copy that did not. The copy no longer exists, that one is used.
+    Rows are read by `fe/frd_parse._read_block`, which slices the fixed-column .frd format
+    (1X,A2,I10,6E12.5). Splitting on whitespace is unsafe: a NEGATIVE first value fills its
+    12-character field and abuts the node number ("2556-1.26360E-01"), so a split-based reader drops
+    exactly the compressive rows, leaving cells at a plausible 0.0. Missing coverage raises.
     """
     from fe.frd_parse import _read_block, _skip_minus5
     nid = lambda i, j, k: (i * (ny + 1) + j) * (nz + 1) + k + 1
@@ -192,7 +183,7 @@ def interlaminar(seq, axial, side, nx=20, ny=10, timeout=900, d0s=None, solver=N
     d0s: optional list of averaging distances; the result then also carries `by_d0` = {d0: {Q, peel, ilss,
     band_rows}} from the SAME solve (the band is a post-processing choice). Defaults leave the output unchanged.
     solver: optional ccx *STATIC solver (e.g. "ITERATIVE CHOLESKY"); the default (SPOOLES) segfaults
-    (signal 11, ~3 GB) on the 40x25 solid with both ccx 2.21 and 2.23 (16/11/2026)."""
+    (signal 11, ~3 GB) on the 40x25 solid with both ccx 2.21 and 2.23."""
     import numpy as np
     deck, nx, ny, nz = make_solid_deck(seq, axial, side, nx, ny)
     if solver:
@@ -204,9 +195,8 @@ def interlaminar(seq, axial, side, nx=20, ny=10, timeout=900, d0s=None, solver=N
         r = subprocess.run([CCX, "-i", "job"], cwd=d, capture_output=True, text=True, timeout=timeout,
                            env={**os.environ, "OMP_NUM_THREADS": "1"})  # ccx<2.21 threaded solve unsafe
         frd = open(d + "/job.frd").read() if os.path.exists(d + "/job.frd") else ""
-        # The returncode and stderr were not checked: a PARTIAL .frd, non-empty and without
-        # "ERROR" in stdout, passed the gate and ended up in the parser, where the missing nodes were
-        # zero. Now a failure is a failure, and it carries enough information to understand it.
+        # A non-zero return code is a failure even when a partial .frd exists (its missing nodes
+        # would otherwise read as zero stress); the error carries the log tails.
         if r.returncode != 0 or "ERROR" in r.stdout or not frd:
             return {"error": "ccx", "returncode": r.returncode,
                     "log": r.stdout[-400:], "stderr": (r.stderr or "")[-400:]}
@@ -273,9 +263,8 @@ def interlaminar(seq, axial, side, nx=20, ny=10, timeout=900, d0s=None, solver=N
 if __name__ == "__main__":
     import sys, json
     seq = [int(x) for x in sys.argv[1].split(",")] if len(sys.argv) > 1 else [0, 45, -45, 90] * 6
-    # NB: these are the loads of the HISTORICAL DEMO CASE (the old 0.44 factor), not those of the
-    # campaign: exp10/exp10b use them deliberately and document it; this __main__ is
-    # only a manual test of the module. The divergent default of LOAD_SCALE between modules was
-    # eliminated on 26/08 (DEFAULT_LOAD_SCALE in optimisers/constrained_search.py); here the
-    # number is deliberately left written out, so as not to suggest that it follows that constant.
+    # NB: these are the loads of the demo case (0.44 factor), not those of the campaign
+    # (DEFAULT_LOAD_SCALE in optimisers/constrained_search.py); exp10/exp10b use them deliberately
+    # and document it. This __main__ is only a manual test of the module; the number is written out
+    # so as not to suggest that it follows that constant.
     print(json.dumps(interlaminar(seq, axial=-20000*0.44, side=5000*0.44), indent=2))

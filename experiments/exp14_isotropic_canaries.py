@@ -1,13 +1,11 @@
 #!/usr/bin/env python3
-"""exp14 -- the two isotropic calibration canaries, with a generator instead of orphan decks.
+"""exp14 -- the two isotropic calibration canaries, generated in-bundle.
 
 The manuscript states four closed-form calibration checks (Section "Validation against
-Published Experiments"). Two of them were reproducible from the bundle -- the simply
-supported cross-ply plate against classical laminated-plate theory, and the clamped strip
-against the Euler column, both computed by exp9. The other two were NOT: the isotropic
-plate at the exact coefficient k=4 and the clamped-loaded NASA-rig configuration against a
-Rayleigh-Ritz solution at k=6.743 survived only as .dat files in _out/ with no code that
-produced them. The 2026-07-20 pre-submission audit flagged that, and this script closes it.
+Published Experiments"). Two -- the simply supported cross-ply plate against classical
+laminated-plate theory, and the clamped strip against the Euler column -- are computed by
+exp9. This script generates the other two: the isotropic plate at the exact coefficient k=4
+and the clamped-loaded NASA-rig configuration against a Rayleigh-Ritz solution at k=6.743.
 
 Reference. For a square isotropic plate of side b and bending stiffness
 D = E t^3 / (12 (1 - nu^2)) under a uniform uniaxial edge compression, the critical edge
@@ -15,20 +13,19 @@ resultant is N_cr = k pi^2 D / b^2 and the total edge load is P_cr = N_cr b, wit
 coefficient k fixed by the boundary conditions: k = 4 for four simply supported edges, and
 k = 6.743 for the NASA TP-3007 rig (loaded ends clamped, unloaded edges simply supported).
 
-Result of the reconstruction (2026-07-20, ccx 2.21, 40x40 mesh):
+Result (ccx 2.21, 40x40 mesh):
 
     k = 4.000  SS isotropic                FE 5078.13 N  exact 5150.16 N   -1.398%
     k = 6.743  clamped-loaded (Ritz)       FE 8621.29 N  exact 8681.88 N   -0.698%
 
-The first confirms the 1.4% printed in the manuscript. The second does NOT confirm the 0.8%
-that the manuscript used to print: it is 0.7%, and the manuscript has been corrected.
+These are the 1.4% and 0.7% printed in the manuscript.
 
 Transverse shear. Both residuals are dominated by shear softening, not by the mesh: the
 closed-form coefficients are Kirchhoff results, while the S8R shell is shear-deformable.
 Running the k=4 case with G13=G23 scaled by 1000 (the Kirchhoff limit) moves the residual
 from 1.40% to 0.89%, so roughly two thirds of it is physics the closed form omits. This is
-why the two orphan decks in _out/exp9 (iso_1_40x40 and iso_1000_40x40) differ ONLY in G23:
-they are the two ends of that comparison, and reading the wrong one gives the wrong residual.
+why the two decks in _out/exp9 (iso_1_40x40 and iso_1000_40x40) differ ONLY in G23: they are
+the two ends of that comparison, and reading the wrong one gives the wrong residual.
 
 Run:  CCX_BIN=ccx_2.21 PYTHONPATH=<repo>/code python3 -m experiments.exp14_isotropic_canaries
 """
@@ -63,6 +60,7 @@ def iso_mat(g_scale: float) -> dict:
 
 def main() -> None:
     os.makedirs(OUTDIR, exist_ok=True)
+    # compare FE and closed-form critical loads for each canary
     D = E * T ** 3 / (12 * (1 - NU ** 2))
     results = []
     for key, k, bc, g_scale, note in CASES:
@@ -76,6 +74,7 @@ def main() -> None:
         results.append(dict(key=key, k=k, bc=bc, g_scale=g_scale,
                             p_fe_N=p_fe, p_exact_N=exact, dev_pct=dev, note=note))
 
+    # write the results to JSON
     dest = os.path.join(OUTDIR, 'exp14_results.json')
     with open(dest, 'w') as fh:
         json.dump(dict(D_Nmm=D, plate=dict(E=E, nu=NU, t=T, b=B), mesh=list(MESH),

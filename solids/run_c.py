@@ -35,9 +35,11 @@ def job(args):
 
 def main():
     nproc = int(sys.argv[1]) if len(sys.argv) > 1 else 16
+    # one table per (alphabet, N)
     for a, alpha, c, N in BLOCKS:
         if (a, N) not in RB.AR:
             RB.AR[(a, N)] = HB.Arena(alpha, N, None, 0.0); print(a, N, 'table built', flush=True)
+    # calibrate beta once per (alphabet, N, generator, preference)
     setup = json.loads(SETUP.read_text()) if SETUP.exists() else {}
     if 'calib' not in setup:
         keys = [(a, N, gen, pref) for (a, N) in RB.AR for gen, seeds in
@@ -46,9 +48,11 @@ def main():
             print(len(keys), 'calibration jobs', flush=True)
             setup['calib'] = pool.map(calib_logged, keys, chunksize=1)
         SETUP.write_text(json.dumps(setup, indent=1))
+    # betas per (alphabet, N)
     betas = {}
     for r in setup['calib']:
         betas.setdefault((r['alpha'], r['N']), {})[(r['gen'], tuple(r['pref']))] = r['beta']
+    # one arena per block, with the position weights of its relaxed optimum
     for a, alpha, c, N in BLOCKS:
         base = RB.AR[(a, N)]
         ar = HB.Arena.__new__(HB.Arena); ar.__dict__.update(base.__dict__)
@@ -57,6 +61,7 @@ def main():
         bound = json.loads((HERE / f'lp_bound_fe_{a}_N{N}_{c}_cuts.json').read_text())
         LPW[(a, c)] = HC.PositionWeighted(ar.L, bound['X'], list(alpha))
         setup.setdefault('lp', {})[f'{a}|{c}'] = dict(N=N, bound_UB=bound['UB'], bound_LB=bound['LB'])
+    # penalty mu from 200 exact draws per block
     if 'mu' not in setup:
         setup['mu'] = {}
         with mp.get_context('fork').Pool(nproc) as pool:
@@ -64,6 +69,7 @@ def main():
                 rng = random.Random(4242)
                 vals = sorted(pool.map(RB.fe_eval, [(c, ar.L.sample(rng)) for _ in range(200)]))
                 setup['mu'][f'{a}|{c}'] = dict(median=vals[100], mu=0.5 * vals[100])
+    # Viterbi rounding of the relaxed optimum and its factor
     for (a, c), ar in AR.items():
         ar.mu = setup['mu'][f'{a}|{c}']['mu']
         if 'viterbi' not in setup['lp'][f'{a}|{c}']:
@@ -72,6 +78,7 @@ def main():
                                            viterbi_admissible=not HB.E4.violations(h + h[::-1], h, ar.sp))
         print(a, c, 'LP', setup['lp'][f'{a}|{c}'], flush=True)
     SETUP.write_text(json.dumps(setup, indent=1))
+    # skip the runs already recorded
     done = set()
     if OUT.exists():
         for l in OUT.read_text().splitlines():
@@ -81,6 +88,7 @@ def main():
             if (a, c, arm, s) not in done]
     random.Random(1).shuffle(jobs)
     print(f'{len(jobs)} runs to do, {nproc} processes', flush=True)
+    # run every (block, arm, seed), appending each record as it arrives
     t0 = time.time(); k = 0
     with mp.get_context('fork').Pool(nproc) as pool, OUT.open('a') as f:
         for r in pool.imap_unordered(job, jobs):

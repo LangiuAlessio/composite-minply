@@ -9,10 +9,12 @@ import heuristics_b  # noqa: F401  (sets the paths of lang)
 from lang import SIGMA4, Spec, Language
 from optimisers import constrained_search as CS
 out = dict(host=platform.node(), rows=[])
+# time three solves per thickness
 for N in (20, 24, 28, 32, 40, 48, 64, 80, 100):
     L = Language.build(Spec(SIGMA4, N)); rng = random.Random(N); ts = []
     for _ in range(3):
         h = L.sample(rng); t = time.perf_counter()
         CS.buckling_factor((list(h) + list(h)[::-1], CS.CASES['c1_axial'])); ts.append(time.perf_counter() - t)
     out['rows'].append(dict(N=N, seconds=st.median(ts), all=ts)); print(N, round(st.median(ts), 3), flush=True)
+# write the timings
 (HERE / 'time_solve_vs_plies.json').write_text(json.dumps(out, indent=1))

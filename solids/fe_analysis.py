@@ -2,13 +2,14 @@
 
 Mann-Whitney as pre-registered; because a miss is counted as budget+1 the evaluations-to-target have
 many ties, so every p is given both asymptotic (scipy default) and exact by permutation (20 000
-relabellings), and the verdict uses the LARGER of the two (lesson of an earlier audit, 28/09: one block
-there rested on 3 hits against 0, asymptotic p 0.041, exact 0.12).
+relabellings), and the verdict uses the LARGER of the two (with such ties they can differ widely: 3 hits
+against 0 give asymptotic p 0.041, exact 0.12).
 """
 import json, statistics as st
 from pathlib import Path
 from fe_analysis_helpers import mw
 HERE = Path(__file__).resolve().parent
+# load the campaign records
 R = [json.loads(l) for l in (HERE / 'fe_runs.jsonl').read_text().splitlines() if l.strip()]
 B = 688
 ARMS = ('P1GA', 'P1ACO', 'GACO', 'GGA')
@@ -26,11 +27,13 @@ def holm(ps):
 def rs(arm, a, c): return sorted((r for r in R if r['arm'] == arm and r['alpha'] == a and r['case'] == c), key=lambda r: r['seed'])
 best = {(a, c): max(r['best'] for r in R if r['alpha'] == a and r['case'] == c) for a, c in BLOCKS}
 def e2t(r, t): return next((e for e, v in r['trace'] if v >= t), B + 1)
+# report header and solve failures
 out = []; P = out.append
 P(f'FE campaign (node01, CalculiX), N=48, budget {B}, runs {len(R)}')
 fails = {arm: sum(1 for r in R if r['arm'] == arm for e, v in r['trace'] if v == -1) for arm in ARMS}
 P('  solve failures recorded in traces (value -1): ' + ', '.join(f'{k} {v}' for k, v in fails.items()))
 P(f'  {"block":>12} {"arm":>6} {"n":>3} {"inadm":>7} {"hits":>6} {"M2med":>6} {"M4med":>8} {"M4max":>8} {"gen ms":>8}')
+# per-block measures and summary table
 M2, M4, M3 = {}, {}, {}
 for a, c in BLOCKS:
     t = 0.99 * best[(a, c)]
@@ -52,6 +55,7 @@ def family(label, key, M, x, y, alt):
     k = sum(q < 0.05 for q in ph)
     P(f'  -> {key} {"CONFIRMED" if k >= 4 else "NOT confirmed"} ({k}/6, criterion >= 4/6)')
 
+# HF1 and HF2 hypotheses
 family('HF1-FE GACO fewer evaluations to target than P1ACO (one-sided, Holm, >=4/6)', 'HF1-FE', M2, 'GACO', 'P1ACO', 'less')
 family('HF2-FE GACO final best >= P1ACO (one-sided greater, Holm, >=4/6)', 'HF2-FE', M4, 'GACO', 'P1ACO', 'greater')
 P('\nHF3-FE GACO vs P1GA: M2 and M4 two-sided, uncorrected, no equivalence claimed')
@@ -68,6 +72,7 @@ for a, c in BLOCKS:
     who = max(ARMS, key=lambda z: max(M4[(a, c, z)]))
     P(f'      best found {best[(a,c)]:.3f} ({who}) at N=48 vs delivered {bd} at N={nd}'
       + ('' if nd == 48 else '  [delivered design is THICKER: not a like-for-like comparison]'))
+# write the text report
 txt = '\n'.join(out); print(txt); (HERE / 'OUTPUT_FE_2026-09-28.txt').write_text(txt + '\n')
 
 # ---- tab_fe.tex (generated; the manuscript \input's it) --------------------------------------
@@ -91,4 +96,5 @@ HEAD = r'''\begin{tabular}{ll rrr rrr rrr r}
 & & inadm. & hits & best & inadm. & hits & best & inadm. & hits & best & gen.\\
 \midrule
 '''
+# assemble and write the table
 (HERE / 'tab_fe.tex').write_text(lines[0] + '\n' + HEAD + '\n'.join(lines[1:]) + '\n\\bottomrule\n\\end{tabular}\n')

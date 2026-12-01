@@ -1,6 +1,6 @@
 """Panel (C) of the pitfall figure: the free-edge peel is SINGULAR.
 
-Rebuilds the data of panel (C), which had never been saved in the repo. The two curves of the panel are TWO DIFFERENT
+Generates the data of panel (C). The two curves of the panel are TWO DIFFERENT
 EVALUATORS, not two post-processings of the same field:
 
   red    "naive point-max"  -> pointwise maximum of |SZZ| from the S8R SHELL
@@ -14,12 +14,10 @@ EVALUATORS, not two post-processings of the same field:
 The point of the figure: the red one does NOT converge under refinement (Pipes-Pagano
 singularity), the green one does.
 
-STATUS (2026-07-20): this script does the SOLID side. The SHELL side (red curve,
-`peel_max` of static_metrics) is now in exp10b_shell_peel_mesh_sweep.py: the freeze
-of the mesh in `constrained_search` -- module-constant NX,NY, a static deck that
-died with "division by zero" beyond 20x10 -- has been lifted (make_ccx_deck accepts
-mesh=(nx,ny), default byte-identical). The shell point-max diverges 4.5x
-(10x6 .. 40x20), like the solid here.
+This script produces the SOLID side (green curve). The SHELL side (red curve, `peel_max` of
+static_metrics) is exp10b_shell_peel_mesh_sweep.py, which sweeps the shell mesh through
+`make_ccx_deck(mesh=(nx,ny))`; the shell point-max diverges 4.5x (10x6 .. 40x20), like the
+solid here.
 
 Usage:  CCX_BIN=ccx_2.21 PYTHONPATH=$PWD python3 experiments/exp10_peel_mesh_sweep.py
 """
@@ -36,21 +34,18 @@ SEQ = [0, 45, -45, 90] * 6          # 24 plies, the documented default of the mo
 MESHES = [(10, 6), (20, 10), (30, 16), (40, 20)]
 OUT = Path(__file__).resolve().parents[1] / 'data' / 'exp10_peel_mesh_sweep.json'
 
-# TWO load cases, and the reason why the first one is not enough (2026-08-26).
+# TWO load cases, and the reason why the first one is not enough.
 #
-# `demo_compression` is the historical case of this module (the old 0.44 factor applied to the
-# reference loads): it is in COMPRESSION. With the corrected .frd parser -- it used to silently
-# discard every row with negative sigma_xx, i.e. almost all of them, under compression -- one finds
-# that there the averaged peel is **identically zero at every mesh**: the band average of sigma_zz
-# is taken as its positive part (<sigma_zz>+, by definition of the criterion) and under that load it is
-# compressive everywhere. The peel term of the criterion switches off and Q is held up by the two
-# interlaminar shear terms. The contrast "pointwise maximum that diverges versus average that does not" cannot
-# be demonstrated there on the peel: the average is not bounded, it is absent.
+# `demo_compression` is the demonstration case of this module (0.44 x the reference loads), in
+# COMPRESSION. There the averaged peel is **identically zero at every mesh**: the band average of
+# sigma_zz is taken as its positive part (<sigma_zz>+, by definition of the criterion) and under
+# that load it is compressive everywhere. The peel term of the criterion switches off and Q is
+# held up by the two interlaminar shear terms, so the contrast "pointwise maximum that diverges
+# versus average that does not" cannot be shown on the peel there: the average is absent.
 #
-# `campaign_S1` is instead the load that the campaign actually uses (STATIC_LOAD of the
-# search module, in tension), and there the contrast exists and is measured on the peel, which is what the paper
-# states. Both are swept: the first because it is the history of this experiment and must be kept,
-# the second because it is what supports the paragraph of the manuscript.
+# `campaign_S1` is the load the campaign uses (STATIC_LOAD of the search module, in tension);
+# there the contrast exists and is measured on the peel, as the paper states. Both are swept:
+# the first documents the compressive case, the second supports the paragraph of the manuscript.
 from optimisers.constrained_search import STATIC_LOAD  # noqa: E402
 
 LOAD_CASES = {
@@ -65,6 +60,7 @@ def sweep(case_name: str, axial: float, side: float) -> list:
     """A mesh sweep on one load case. Returns the rows, not just prints them."""
     rows = []
     print(f"\n=== {case_name}: axial={axial:g}, side={side:g} ===")
+    # run the solid model on each mesh of the sweep
     for nx, ny in MESHES:
         r = interlaminar(SEQ, axial=axial, side=side, nx=nx, ny=ny)
         if 'error' in r:
@@ -85,6 +81,7 @@ def _factor(vals) -> float:
 
 def main() -> None:
     cases = {}
+    # sweep each load case and record the mesh factors
     for name, ld in LOAD_CASES.items():
         rows = sweep(name, ld['axial'], ld['side'])
         point_f = _factor([r['peel_point'] for r in rows])
@@ -95,11 +92,9 @@ def main() -> None:
               f" | Q {q_f:.2f}x {'increasing' if rows[-1]['Q'] > rows[0]['Q'] else 'decreasing'}")
         bc = [r['bc_resid'] for r in rows]
         if bc[-1] > bc[0]:
-            # The residual of the free-surface condition on the recovered tau should be
-            # ~0 and DECREASE with refinement. It rises: the equilibrium recovery degrades
-            # on the fine meshes. It is not an effect of the parser correction -- it is a problem
-            # of the recovery that the correction has stopped masking, because a field largely
-            # zeroed satisfied a free-surface condition perfectly well.
+            # The free-surface residual of the recovered tau should be ~0 and fall with
+            # refinement. Where it rises, its maximum sits at the clamp/free-edge corner, where
+            # the exact field is singular (measured in exp11 and exp28).
             print(f"  WARNING: bc_resid grows with refinement ({bc[0]:.3g} -> {bc[-1]:.3g} "
                   f"MPa): the equilibrium recovery degrades on the fine meshes.")
         cases[name] = {'axial': ld['axial'], 'side': ld['side'], 'rows': rows,
@@ -118,16 +113,17 @@ def main() -> None:
         sys.exit(f"exp10: on {FIGURE_CASE} the averaged peel is identically zero: the "
                  f"peel-versus-peel contrast cannot be demonstrated on this load case")
 
+    # write the artefact for the figure and the manuscript
     OUT.write_text(json.dumps(
         {'sequence': SEQ, 'meshes': MESHES, 'figure_case': FIGURE_CASE,
          'ccx': __import__('fe.ccx_bin', fromlist=['resolved']).resolved(),
-         'note': 'Two load cases since 26/08/2026: demo_compression is the historical one of '
+         'note': 'Two load cases: demo_compression is the demonstration case of '
                  'this module, campaign_S1 is the load of the campaign and the one on which '
                  'panel (C) and the sentence of the manuscript rest. Under compression the '
                  'averaged peel is identically zero (the band average is taken as its positive '
                  'part, and there the mean sigma_zz is compressive), so the '
                  'peel-versus-peel contrast cannot be demonstrated on that case.',
-         # compatibility: the historical consumers read 'rows' and 'axial'/'side'
+         # single-case layout ('rows', 'axial'/'side' of FIGURE_CASE) for its readers
          'axial': cases[FIGURE_CASE]['axial'], 'side': cases[FIGURE_CASE]['side'],
          'rows': cases[FIGURE_CASE]['rows'],
          'cases': cases}, indent=1) + '\n')

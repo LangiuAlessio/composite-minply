@@ -11,8 +11,10 @@ def one(t):
     f['screen'] = RB.screen(f['half'], 'c2_side')
     return f
 if __name__ == '__main__':
+    # replay and screen the next eight runs in parallel
     with mp.get_context('fork').Pool(8) as pool:
         out = pool.map(one, T)
+    # report and write the results
     for f in out:
         print(f['arm'], f['seed'], round(f['best'], 4), f['reproduced'], {k: f['screen'].get(k) for k in ('f1_Hz', 'Q', 'feasible')}, f['screen']['scale_invariant']['verdict'], flush=True)
     Path('recover_b_s8c2_top8.json').write_text(json.dumps(out, indent=1))

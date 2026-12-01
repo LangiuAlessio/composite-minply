@@ -63,9 +63,11 @@ def table(rows, kind_col):
 
 
 if __name__ == '__main__':
+    # build both tables
     dl, th = rows_delivered(), rows_thick()
     (HERE / 'tab_mesh_delivered.tex').write_text(table(dl, False))
     (HERE / 'tab_mesh_thick.tex').write_text(table(th, True))
+    # ranges quoted in the text
     print('delivered: max |drop| %.3f %%' % max(abs(r[5]) for r in dl))
     for case in ('axial', 'shear', 'combined'):
         for grp, keys in (('screen/draw', ('GA design, passed the screen', 'uniform draw')), ('bound', ('bound, rounded', 'bound, LP-GA'))):

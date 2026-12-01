@@ -21,16 +21,19 @@ CASE = CASES["c1_axial"]; ALPHA = list(ALPHABETS["set2"]); N = 8; HALF = N // 2
 def main():
     pool = mp.get_context("fork").Pool(int(os.environ.get("NPROC", str(os.cpu_count()))))
     try:
+        # enumerate every valid symmetric laminate
         seen, fulls = set(), []
         for h in itertools.product(ALPHA, repeat=HALF):
             full = list(h) + list(h)[::-1]
             if manufacturing_ok(full) and tuple(full) not in seen:
                 seen.add(tuple(full)); fulls.append(full)
         print("N=%d: %d valid symmetric laminates (exhaustive FE)" % (N, len(fulls)), flush=True)
+        # exhaustive FE maximum
         t0 = time.time()
         bfs = pool.map(buckling_factor, [(f, CASE) for f in fulls])
         gmax = max(bfs)
         print("EXHAUSTIVE FE global max buckling = %.4f (%.0fs)" % (gmax, time.time() - t0), flush=True)
+        # gap of the GA to the global maximum
         for sd in [1, 2, 3]:
             bf, _ = ga_best(CASE, N, ALPHABETS["set2"], pool, random.Random(sd), pop=24, gens=15)
             print("GA seed=%d: bf=%.4f  gap-to-global=%.2f%%" % (sd, bf, 100 * (gmax - bf) / gmax), flush=True)

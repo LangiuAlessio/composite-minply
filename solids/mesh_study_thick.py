@@ -1,6 +1,6 @@
 """Mesh convergence of the cantilever S8R evaluator at 100 plies on the AXIAL and SHEAR cases of campaigns D (Sigma4) and
-E (Sigma8), with their scaled loads (d_setup.json / e_setup.json 'scale'), the case the audit of 05/10 found uncovered
-(AUDIT_PRESUB_SOLIDS_2026-10-05.md, A1/E7; the combined case is in mesh_study_A2*.json).
+E (Sigma8), with their scaled loads (d_setup.json / e_setup.json 'scale'); the combined case is in
+mesh_study_A2*.json.
 Laminates per (alphabet, case): the exact rounding (Viterbi on the C++ table) of the bound solution X of
 lp_bound_fe_<S>_N100_<case>_t_cuts.json, and two exact uniform draws (seed 7). Meshes 20x10 (the campaigns') .. 120x60,
 equal tip forces as in the paper.        python mesh_study_thick.py  -> mesh_study_thick.json"""
@@ -23,6 +23,7 @@ PAR = {(20, 10): 8, (40, 20): 8, (60, 30): 6, (80, 40): 4, (120, 60): 2}
 
 def laminates():
     out = []
+    # per alphabet: the bound rounding and two uniform draws for each case
     for s, alpha in ALPHA.items():
         T = LT.CTable(list(alpha), 100); U = LT.CWeighted(T, [1.0] * len(alpha)); rng = random.Random(7)
         for case in BASE:
@@ -41,6 +42,7 @@ def job(arg):
 
 if __name__ == '__main__':
     L = laminates(); res = []
+    # solve every laminate on each mesh, writing the results after each mesh
     for m in MESHES:
         with Pool(PAR[m]) as p:
             res += p.map(job, [(i, l, m) for i, l in enumerate(L)])

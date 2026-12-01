@@ -5,7 +5,7 @@
 meshes), which looked like a recovery degrading exactly where panel (C)
 of the pitfall figure makes its point.
 
-It is not. Three measurements, 2026-07-20:
+It is not. Three measurements:
 
  1. the maximum of the residual is ALWAYS at j=0, i.e. exactly on the free edge
     where the exact solution is singular (Pipes-Pagano);
@@ -28,13 +28,14 @@ import numpy as np
 sys.path.insert(0, str(__import__('pathlib').Path(__file__).resolve().parents[1]))
 from fe.interlaminar import make_solid_deck, _parse_stress_grid, LX, LY, PLY_T, D0
 
-from fe.ccx_bin import CCX          # a single default for the ccx binary (audit F12)
+from fe.ccx_bin import CCX          # the single default for the ccx binary
 SEQ = [0, 45, -45, 90] * 6
 AXIAL, SIDE = -20000 * 0.44, 5000 * 0.44
 
 
 def recover(nx, ny, smooth_physical=False):
     deck, nx, ny, nz = make_solid_deck(SEQ, AXIAL, SIDE, nx, ny)
+    # solve the solid and parse its stress grid
     d = tempfile.mkdtemp()
     try:
         open(d + '/job.inp', 'w').write(deck)
@@ -64,10 +65,12 @@ def recover(nx, ny, smooth_physical=False):
     sxx, syy, sxy = smooth(sig[..., 0], w), smooth(sig[..., 1], w), smooth(sig[..., 3], w)
     dsxx_dx = np.gradient(sxx, dx, axis=0); dsxy_dy = np.gradient(sxy, dy, axis=1)
     dsxy_dx = np.gradient(sxy, dx, axis=0); dsyy_dy = np.gradient(syy, dy, axis=1)
+    # integrate equilibrium through the thickness for the transverse shear
     txz = np.zeros_like(sxx)
     for k in range(1, nz + 1):
         txz[:, :, k] = txz[:, :, k-1] - 0.5*(dsxx_dx[:, :, k]+dsxy_dy[:, :, k]
                                              + dsxx_dx[:, :, k-1]+dsxy_dy[:, :, k-1]) * dz
+    # peak residual over the whole face, the interior and the edge band
     jband = max(1, int(D0 / dy))
     top = np.abs(txz[:, :, nz])
     interior = top[1:nx, jband+1:ny-jband]          # free-edge band excluded
@@ -85,6 +88,7 @@ if __name__ == '__main__':
     print(f"smoothing at constant physical width: {phys}")
     print(f"{'mesh':>9} {'w':>2} {'jband':>5} {'bc_all':>9} {'bc_interior':>11} {'bc_edge':>9} "
           f"{'argmax j':>8} {'|sxx|max':>9} {'bc/|sxx|':>9}")
+    # recover the residual on each mesh
     for nx, ny in [(10, 6), (20, 10), (30, 16), (40, 20)]:
         r = recover(nx, ny, phys)
         print(f"{r['nx']:3d} x{r['ny']:3d} {r['w']:2d} {r['jband']:5d} {r['bc_all']:9.3g} "

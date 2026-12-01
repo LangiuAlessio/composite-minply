@@ -1,11 +1,9 @@
-"""Re-measures the delamination Q of the six delivered designs, with the corrected .frd parser.
+"""Re-measures the delamination Q of the six delivered designs with the fixed-column .frd parser.
 
-Why this exists (2026-08-26). `fe/interlaminar._parse_stress_grid` extracted the node number
-with `split()` on a fixed-column format: every row whose FIRST value was negative (i.e.
-sigma_xx in compression) was silently discarded and the cell stayed at 0.0. Measured: in the
-exp10 configuration the field was filled to 15.9%, and the old parser reproduces the published
-number to ten significant figures -- so the delivered Q values were computed on a field that
-was largely zeroed.
+`fe/interlaminar._parse_stress_grid` reads the .frd by column position. A reader that splits on
+whitespace loses every row whose FIRST value is negative (sigma_xx in compression): in the exp10
+configuration such a reader fills only 15.9% of the field, so Q values computed with it rest on
+a largely zeroed field.
 
 This module does NOT redo the search: it takes the sequences already delivered from
 data/exp3_minply_sequences.json and recomputes ONLY their Q, with the same loads as exp3
@@ -33,17 +31,17 @@ OUT = DATA / 'exp27_delivered_Q_recheck.json'
 def _delivered() -> dict:
     """The six designs REALLY delivered in the paper, which are not all in the same file.
 
-    ⚠️ Trap paid for on 26/08/2026, at the first draft of this module: the `delivered` block of
-    exp3 gives C1 at **46** plies, but the C1 of the paper is the **48**-ply one, which comes
-    from exp3b (the repetition with the frequency constraint imposed: at 46 plies the frequency
-    does not pass). Reading only exp3 would therefore have re-checked two designs that the paper
-    does NOT deliver, i.e. 2 rows out of 6 wrong, and in the worst way: plausible numbers, of
-    the same order of magnitude, under the right label.
+    The `delivered` block of exp3 gives C1 at **46** plies, but the C1 of the paper is the
+    **48**-ply one from exp3b (the repetition with the frequency constraint imposed: at 46
+    plies the frequency does not pass). Reading only exp3 would re-check two designs that the
+    paper does NOT deliver, with plausible numbers under the right label.
     """
     out = {}
+    # exp3 designs except C1
     e3 = json.loads(SRC.read_text())['delivered']
     for alpha_name, cases in e3.items():
         out[alpha_name] = {k: v for k, v in cases.items() if k != 'c1_axial'}
+    # C1 from exp3b
     e3b = json.loads(SRC_C1.read_text())
     assert e3b['case'] == 'c1_axial', e3b['case']
     for alpha_name, v in e3b['designs'].items():
@@ -55,6 +53,7 @@ def _delivered() -> dict:
 
 def main() -> None:
     delivered = _delivered()
+    # recompute Q for each delivered design on the solid
     rows = []
     for alpha_name, cases in delivered.items():
         for case_name, d in sorted(cases.items()):
@@ -76,10 +75,11 @@ def main() -> None:
             print(f"{alpha_name}/{case_name} N={d['n_plies']}: Q {q_old} -> {q_new:.6g}"
                   f"  (x{ratio:.2f})  feasible={q_new < 1.0}" if ratio else
                   f"{alpha_name}/{case_name}: Q -> {q_new:.6g}", flush=True)
+    # write the verdict and the rows to JSON
     verdict = all(r.get('still_feasible') for r in rows if 'Q_recomputed' in r)
     OUT.write_text(json.dumps({
-        'note': 'Q recomputed with the corrected .frd parser (audit F1, 2026-08-26); the search '
-                'was NOT redone, only the constraint of the six delivered designs. C1 comes from '
+        'note': 'Q recomputed with the fixed-column .frd parser of fe.interlaminar; the search '
+                'is NOT redone, only the constraint of the six delivered designs. C1 comes from '
                 'exp3b (48 plies, frequency constraint imposed), not from the 46 plies of exp3.',
         'loads': STATIC_LOAD, 'mesh': {'nx': 20, 'ny': 10},
         'ccx': __import__('fe.ccx_bin', fromlist=['resolved']).resolved(),

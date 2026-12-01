@@ -9,6 +9,7 @@ from optimisers import constrained_search as CS
 from exp3b_c1_freq_constrained import full_screen
 src = HERE / ('c_setup.json' if (HERE / 'c_setup.json').exists() else 'c_setup_dry.json')
 lp = json.loads(src.read_text())['lp']
+# screen each LP-V laminate
 out = {}
 for key, r in lp.items():
     case = key.split('|')[1]; h = r['viterbi']; full = h + h[::-1]
@@ -16,4 +17,5 @@ for key, r in lp.items():
     row = full_screen(full, b, CS.CASES[case])
     out[key] = dict(N=r['N'], half=h, blf=b, **{k: v for k, v in row.items()})
     print(key, json.dumps(out[key]), flush=True)
+# write the results
 (HERE / 'screen_lpv.json').write_text(json.dumps(out, indent=1))

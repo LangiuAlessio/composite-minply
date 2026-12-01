@@ -1,11 +1,9 @@
 """Panel (A) of the pitfall figure: the weak-material "chop" BREAKS the buckling.
 
-In-bundle generator of panel (A), brought here on 2026-07-20. It was
-the last panel of Fig. 9 without a source inside `code/`: the weak-chop model
-(reference case: "assign a dummy/weak material to the removed plies") lives in the
-14k-node Abaqus solid, not in the optimiser's shell. The Abaqus->ccx translation machinery
-is now in `fe/abq2ccx.py` (brought over from the FE development lab); this script
-regenerates the four points from the same deck.
+In-bundle generator of panel (A). The weak-chop model (reference case: "assign a dummy/weak
+material to the removed plies") lives in the 14k-node Abaqus solid, not in the optimiser's
+shell; `fe/abq2ccx.py` translates the Abaqus deck to ccx, and this script regenerates the
+four points from that deck.
 
 The thesis of the panel: with weak filler (`layer_weak` = `layer`/100) the soft plies
 buckle first -> spurious local mode at a factor of ~1.0 that MASKS the real global
@@ -19,7 +17,7 @@ Reproduces (case 3, axial) the published bars:
     [90]_24 +36 weak -> 0.99   (~1.0, SAME as [0] -> layup irrelevant)
     [0]_12  +48 weak -> 0.98   (~1.0)
 
-The source deck (`decks/Composite_buckling_3.inp`) belongs to the earlier design study and is not
+The source deck (`decks/Composite_buckling_3.inp`) belongs to a separate design study and is not
 distributed with this bundle (see decks/README.md). Run on a compute node, not a local machine:
 
     ./code/run_remote.sh experiments.exp15_panelA_weakchop
@@ -38,7 +36,7 @@ ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
 from fe.abq2ccx import set_laminate, translate  # noqa: E402
 
-from fe.ccx_bin import CCX          # a single default for the ccx binary (audit F12)
+from fe.ccx_bin import CCX          # the single default for the ccx binary
 DECK = Path(os.environ.get("REF_DECK", ROOT / "decks" / "Composite_buckling_3.inp"))
 OUT = ROOT / "experiments" / "_out" / "exp15_panelA_weakchop.json"
 
@@ -73,6 +71,7 @@ def main() -> None:
                  "See decks/README.md: the deck is not redistributed with this bundle.")
     text = DECK.read_text()
     print(f"deck: {DECK.name}  ccx: {CCX}\n")
+    # solve each variant and compare with the published bar
     rows, canary_fail = [], []
     for label, seq, pub, tol in VARIANTS:
         facs = buckling_factors(text, seq)
@@ -100,6 +99,7 @@ def main() -> None:
     print(f"\nCLAIM panel (A) reproduced: {claim}  "
           f"(real {real:.2f} >> weak {[round(w, 3) for w in weak]}; [0]~[90]: {a0:.3f}~{a90:.3f})")
 
+    # write the result to JSON
     result = {"deck": DECK.name, "ccx": CCX, "claim_reproduced": claim, "rows": rows}
     OUT.parent.mkdir(parents=True, exist_ok=True)
     OUT.write_text(json.dumps(result, indent=1))

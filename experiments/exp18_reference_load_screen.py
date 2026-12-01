@@ -1,20 +1,11 @@
 #!/usr/bin/env python3
 """exp18 -- the reference-load screen: the fourth failure mode, with an artefact behind it.
 
-THE generator of the reference-load failure mode of the verification-layer section ("A fourth failure mode") and
-of the percentage the abstract quotes for it. Until this script existed that number lived in a
-docstring of exp9_experimental_validation.py and NOWHERE else -- no deck, no .dat, no data
-file. The 2026-07-22 audit listed it under "debts in the repo"; this closes it, and in closing
-it corrects it.
+THE generator of the reference-load failure mode of the verification-layer section ("A fourth
+failure mode") and of the percentage the abstract quotes for it.
 
-What the old docstring said, and why it could not be re-run. It reported a scale measured on
-"an isotropic strip whose exact Euler load is 530.1 N (60x12 mesh)", giving 1123 N against a
-sane-scale 549 N. No strip in this bundle has an Euler load of 530.1 N, and no material,
-geometry or thickness was recorded with the number: the case was not reproducible, and
-guessing a geometry that lands on 530.1 N would be fitting a story to an arithmetic
-coincidence rather than measuring. So this script does not reconstruct that strip. It
-reproduces the FAILURE MODE on the strips the manuscript actually names -- the free-edge
-Wysmulski specimens of Section 4.2, which are in the bundle with their published loads.
+It reproduces the FAILURE MODE on the strips the manuscript names -- the free-edge Wysmulski
+specimens of Section 4.2, which are in the bundle with their published loads.
 
 Method, per strip. Solve once at a sane reference load (a tenth of the published critical
 load, so the factor lands near 10 and the reference state is far below instability), which
@@ -27,8 +18,8 @@ buckling factor falls well below it the SECOND mode comes back instead, silently
 The signature. The ratio of the reported critical load to the sane-scale one should be the
 ratio of the second to the first buckling load of a clamped-clamped column,
 (8.9868/2pi)^2 = 2.0457 -- a property of the mode shapes, not of the mesh, which is why it
-identifies the mechanism. Two ratios are reported, deliberately kept apart, because the
-manuscript conflated them until 2026-07-25:
+identifies the mechanism. Two ratios are reported, deliberately kept apart, because they
+measure different things:
 
     ratio_vs_fe     reported / sane-scale FE      the error of the SOLVER alone
     ratio_vs_euler  reported / closed-form Euler  solver error PLUS FE discretisation
@@ -75,11 +66,13 @@ def solve_at(bm, ref: float, tag: str) -> tuple[float, float]:
 
 def screen(bm) -> dict:
     """The scale sweep on one strip. Returns the record that goes into the artefact."""
+    # solve at a reference load that keeps the factor near its sane target
     ref_sane = bm.p_exp / SANE_FACTOR_TARGET
     f_sane, p_sane = solve_at(bm, ref_sane, 'sane')
     print(f'\n=== {bm.key}: published {bm.p_exp:7.1f} N')
     print(f'  sane scale   ref {ref_sane:7.1f} N   BLF {f_sane:8.4f}   Pcr = {p_sane:8.1f} N')
 
+    # sweep the reference load as a multiple of the critical load
     rows, pathological = [], None
     for s in SCALE:
         ref = s * p_sane
@@ -96,6 +89,7 @@ def screen(bm) -> dict:
         print(f'  ref {ref:7.1f} N ({s:4.2f} x Pcr)   BLF {factor:8.4f}   '
               f'Pcr = {p:8.1f} N   {dev:+7.2f}%{mark}')
 
+    # assemble the record of the strip
     rec = {'key': bm.key, 'source': bm.source, 'p_published_N': bm.p_exp,
            'mesh': {'nelx': MESH[0], 'nely': MESH[1]},
            'sane': {'ref_load_N': round(ref_sane, 1), 'buckling_factor': round(f_sane, 4),
@@ -113,8 +107,10 @@ def screen(bm) -> dict:
 
 def main() -> None:
     print(f'=== reference-load screen on the free-edge strips, {MESH[0]}x{MESH[1]} mesh')
+    # run the sweep on every strip
     records = [screen(bm) for bm in WYSMULSKI]
 
+    # summarise the strips that returned a different mode
     hit = [r for r in records if 'pathological' in r]
     out = {'mesh': {'nelx': MESH[0], 'nely': MESH[1]},
            'mode_ratio_closed_form': round(MODE_RATIO, 4),
@@ -126,14 +122,17 @@ def main() -> None:
         out['ratio_vs_fe_mean'] = round(float(np.mean(ratios)), 4)
         out['error_vs_fe_pct_mean'] = round((float(np.mean(ratios)) - 1) * 100, 1)
 
+    # write the artefact
     with open(DATA, 'w') as f:
         json.dump(out, f, indent=1)
     print(f'\nwrote {os.path.relpath(DATA)}')
 
+    # canary: the wrong mode must appear on at least one strip
     if not hit:
         raise SystemExit('exp18 canary FAILED: no strip returned a different eigenvalue at any '
                          'scale, so the failure mode the verification-layer section reports did not reproduce')
 
+    # report the pathological strips
     print(f"\n  wrong mode on {len(hit)}/{len(records)} strips")
     print(f"  ratio vs sane FE: {out['ratio_vs_fe_mean']:.4f} "
           f"(closed-form second/first mode {MODE_RATIO:.4f})")
@@ -144,6 +143,7 @@ def main() -> None:
               f"ratio {p['ratio_vs_fe']:.4f}, "
               f"'factor > 1' check catches it: {p['caught_by_factor_gt_1']}")
 
+    # canaries on the mode ratio and on the factor > 1 check
     fail = []
     if abs(out['ratio_vs_fe_mean'] - MODE_RATIO) / MODE_RATIO > 0.02:
         fail.append(f"the ratio is {out['ratio_vs_fe_mean']:.4f}, not the second-to-first mode "

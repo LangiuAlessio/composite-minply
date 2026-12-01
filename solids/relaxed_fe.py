@@ -26,6 +26,7 @@ VOIGT = {(0, 0): 0, (1, 1): 1, (2, 2): 2, (0, 1): 3, (1, 0): 3, (0, 2): 4, (2, 0
 
 
 def lamina_C():
+    # orthotropic compliance, inverted to the lamina stiffness
     E1, E2, E3 = M['E1'], M['E2'], M['E3']
     n12, n13, n23 = M['nu12'], M['nu13'], M['nu23']
     S = np.zeros((6, 6))
@@ -68,6 +69,7 @@ def make_relaxed_deck(x, alpha, case, freq=False):
     base = CS.make_ccx_deck([alpha[0]] * (2 * m), case)          # geometry, mesh, clamp, loads
     head, rest = base.split('*ORIENTATION', 1)
     tail = rest[rest.index('*NSET, NSET=CLAMP'):]
+    # one anisotropic material per ply, the weighted mean of the rotated stiffnesses
     Cs = [rotated_C(a) for a in alpha]
     L = []
     mats = []
@@ -77,10 +79,12 @@ def make_relaxed_deck(x, alpha, case, freq=False):
         vals = [f'{Ck[i, j]:.10g}' for i, j in PAIRS]
         mats += [','.join(vals[s:s + 8]) + ',' for s in range(0, 21, 8)]
         mats += ['*DENSITY', f"{M['rho']:.2e},"]
+    # mirrored composite section
     order = list(range(m)) + list(range(m))[::-1]
     L.append('*SHELL SECTION, COMPOSITE, ELSET=EALL')
     L += [f'{CS.PLY_T},,L{k}' for k in order]
     deck = head + '\n'.join(L) + '\n' + '\n'.join(mats) + '\n' + tail
+    # frequency step in place of buckling, without loads
     if freq:
         deck = deck.replace('*STEP\n*BUCKLE\n2\n', '*STEP\n*FREQUENCY\n6\n')
         a, b = deck.split('*CLOAD', 1)
@@ -90,6 +94,7 @@ def make_relaxed_deck(x, alpha, case, freq=False):
 
 def solve(deck, timeout=300):
     d = tempfile.mkdtemp()
+    # run ccx in a scratch directory and return the .dat
     try:
         open(d + '/job.inp', 'w').write(deck)
         r = subprocess.run([CCX, '-i', 'job'], cwd=d, capture_output=True, timeout=timeout,

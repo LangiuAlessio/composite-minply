@@ -41,6 +41,7 @@ def prob_of(wd, word):
         cell = opts[word[j]][0]
     return p
 
+# exactness: enumerated law against the weighted draw, on small tables
 ok = True
 for alpha, N in ((SIGMA4, 16), (SIGMA8, 12)):
     ar = HB.Arena(alpha, N, lambda h: 1.0, 0.0)

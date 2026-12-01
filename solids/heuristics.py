@@ -11,7 +11,7 @@ Arms (all symmetric laminates, half-stack of m = N/2 plies; objective to MAXIMIS
         admissible laminate by construction, nothing repaired, nothing penalised.
   GGA   the GA on the language of the E4 benchmark (exact sampler, admissible cut, swap checked by
         the automaton, clone guard).
-The objective is injected: closed-form (Le Riche-Haftka, modes <= 5) here; FE on node01 later.
+The objective is injected: closed-form (Le Riche-Haftka, modes <= 5) here; FE on node01 in run_fe.py.
 """
 from __future__ import annotations
 
@@ -64,6 +64,7 @@ def run(arena, arm, seed, budget, ants=20, rho=0.15, q=1.0, pop=40):
         st['children'] += 1
         return x
 
+    # ant colony arms
     if arm in ('P1ACO', 'GACO'):
         tau = [[1.0] * len(A) for _ in range(m)]
         while st['evals'] < budget:
@@ -73,14 +74,17 @@ def run(arena, arm, seed, budget, ants=20, rho=0.15, q=1.0, pop=40):
                     break
                 colony.append(gtime(lambda: ant(arena, arm, tau, rng)))
             fits = [evaluate(h) for h in colony]
+            # evaporation
             for r in range(m):
                 for j in range(len(A)):
                     tau[r][j] *= (1 - rho)
+            # reinforce the best quarter of the colony
             for f, h in sorted(zip(fits, colony), key=lambda x: -x[0])[:max(2, len(colony) // 4)]:
                 for pos in range(m):
                     tau[pos][A.index(h[pos])] += q * max(f, 0.0)
         return st
 
+    # delivery GA: keep the best third, regenerate the rest
     if arm == 'P1GA':
         def draw():
             full = None
@@ -100,6 +104,7 @@ def run(arena, arm, seed, budget, ants=20, rho=0.15, q=1.0, pop=40):
             P, F = P2, F2
         return st
 
+    # GA on the language: admissible cut and clone guard
     if arm == 'GGA':
         P = [gtime(lambda: L.sample(rng)) for _ in range(20)]
         F = [evaluate(h) for h in P]
@@ -109,6 +114,7 @@ def run(arena, arm, seed, budget, ants=20, rho=0.15, q=1.0, pop=40):
             i, j = rng.randrange(len(P)), rng.randrange(len(P))
             return P[i] if F[i] >= F[j] else P[j]
         while st['evals'] < budget:
+            # carry the two best over
             order = sorted(range(len(P)), key=lambda k: -F[k])
             P2, F2 = [P[k] for k in order[:2]], [F[k] for k in order[:2]]
             while len(P2) < 20 and st['evals'] < budget:

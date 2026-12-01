@@ -1,10 +1,8 @@
 """First natural frequency of the six DELIVERED stacking sequences.
 
-Closes a provenance gap found by the 2026-07-21 journal review (finding H8(i)): the
-frequencies quoted in the caption of tab:feasible (617, 617 and 671 Hz for C1, C2 and C3)
-did not come from any script in this bundle. exp3 does not evaluate f1 at all -- see the
-WARNING in its own docstring -- and exp3b covers the axial case only. Every number in the
-manuscript has to be produced by a script here, so this one produces those.
+Produces the frequencies quoted in the caption of tab:feasible (617, 617 and 671 Hz for C1, C2
+and C3). exp3 does not evaluate f1 -- see the WARNING in its own docstring -- and exp3b covers
+the axial case only.
 
 It reads the delivered half-stacks from the exp3/exp3b artefacts, mirrors each about the
 mid-plane and runs the shell modal deck once per design. Nothing is recomputed by hand.
@@ -36,9 +34,10 @@ def _full(half):
 def _delivered():
     """Yield (case, orientation_set, source, half_stack) for every delivered design.
 
-    C1 comes from exp3b, not exp3: the exp3 axial design sat at 46 plies and 590 Hz, i.e.
-    below the frequency floor it was never checked against (audit A1, 2026-07-20).
+    C1 comes from exp3b, not exp3: the exp3 axial design sits at 46 plies and 590 Hz, i.e.
+    below the frequency floor, which exp3 does not check.
     """
+    # designs delivered by exp3
     exp3 = json.load(open(os.path.join(DATA, 'exp3_minply_sequences.json')))
     for oset, cases in exp3['delivered'].items():
         for case, rec in cases.items():
@@ -46,6 +45,7 @@ def _delivered():
                 continue
             yield case, oset, 'exp3', rec['half_stack']
 
+    # the C1 designs from exp3b, when present
     path3b = os.path.join(DATA, 'exp3b_c1_freq_constrained.json')
     if os.path.exists(path3b):
         exp3b = json.load(open(path3b))
@@ -54,6 +54,7 @@ def _delivered():
 
 
 def main() -> None:
+    # first natural frequency of each delivered design
     out = {'freq_min_Hz': FREQ_MIN_HZ, 'designs': []}
     for case, oset, source, half in _delivered():
         full = _full(half)
@@ -72,6 +73,7 @@ def main() -> None:
                  'ok' if row['freq_ok'] else 'BELOW THE %.0f Hz FLOOR' % FREQ_MIN_HZ),
               flush=True)
 
+    # write the results to JSON
     dest = os.path.join(DATA, 'exp17_delivered_frequencies.json')
     with open(dest, 'w') as fh:
         json.dump(out, fh, indent=1)

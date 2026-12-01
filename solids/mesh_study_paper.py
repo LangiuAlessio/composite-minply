@@ -28,6 +28,7 @@ def job(arg):
 
 if __name__ == '__main__':
     res = []
+    # solve every laminate on each mesh, writing the results after each mesh
     for m in MESHES:
         with Pool(PAR[m]) as p:
             res += p.map(job, [(i, m) for i in range(len(LAMS))])

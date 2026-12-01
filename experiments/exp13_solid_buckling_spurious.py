@@ -28,23 +28,21 @@ CANARIES (criterion fixed before looking at the results):
   2. The Abaqus value (0.00336) must stay within a factor of 10 of the t^3 scaling from the
      full panel, otherwise it is not the sound reference and the comparison has no direction.
 
-VERDICT (pre-registered threshold, THEN CORRECTED — see note).
+VERDICT (gate on the invariant, set after the first run -- see note).
   Discriminant: the dispersion of the INVARIANT BF*|load|, which for a true eigenvalue is
   constant by definition.
   * dispersion > 100%  -> the number is not the eigenvalue of the posed problem: SPURIOUS;
   * dispersion < 100%  -> it is a true eigenvalue on a wrong stiffness: LOCKING.
 
-  ⚠️ NOTE OF HONESTY (2026-07-20). The first draft put the gate on the dispersion of the RAW
-  BF ("< 10% => spurious"), and it was ILL-POSED: the raw BF of a SOUND model varies by ~99900%
-  over a load range of 1000x, so that test classified as "locking" anything that varied
-  more than 10% -- including a number that varies by 28% while the load varies by 1000x, i.e. a
-  practically invariant number. The gate was rewritten on the invariant AFTER seeing the
-  data. This is declared because changing a threshold downstream of the measurement is exactly the way
-  a result is fabricated; here it is defensible only because (a) the right quantity was already
-  computed and printed in the first run, it was not searched for afterwards, and (b) the separation between
-  sound and sick is of FIVE orders of magnitude (0.00% and 0.72% on the controls, 94539% on the crop),
-  so no reasonable choice of threshold changes the verdict. If one day these numbers
-  came close, the verdict would have to be redone, not recalibrated.
+  NOTE. A gate on the dispersion of the RAW BF is ill-posed: the raw BF of a SOUND model varies
+  by ~99900% over a load range of 1000x, so a threshold on it would classify as "locking" a
+  number that varies by 28% while the load varies by 1000x, i.e. a practically invariant one.
+  The gate on the invariant is set after seeing the data, which is how a result can be
+  fabricated; it is defensible here only because (a) the invariant is computed and printed by
+  the first run, not searched for afterwards, and (b) sound and sick are FIVE orders of
+  magnitude apart (0.00% and 0.72% on the controls, 94539% on the crop), so no reasonable
+  threshold changes the verdict. If these numbers came close, the verdict would have to be
+  redone, not recalibrated.
 
 Usage:  CCX_BIN=ccx_2.21 PYTHONPATH=$PWD python3 experiments/exp13_solid_buckling_spurious.py
 """
@@ -74,6 +72,7 @@ OUT = Path(__file__).resolve().parents[1] / 'data' / 'exp13_solid_buckling_spuri
 def all_factors(seq, axial, nx=20, ny=10, nbuck=10, ply_t=None):
     """All the buckling eigenvalues returned by ccx, not just the first."""
     deck, *_ = make_solid_buckle_deck(seq, axial, 0.0, nx, ny, nbuck, ply_t)
+    # solve in a scratch directory and read every eigenvalue
     d = tempfile.mkdtemp()
     try:
         open(d + '/job.inp', 'w').write(deck)
@@ -88,12 +87,14 @@ def all_factors(seq, axial, nx=20, ny=10, nbuck=10, ply_t=None):
 def scaling(label, fn):
     """BF at decreasing loads + dispersion of the invariant BF*|load| (which for a true
     eigenvalue is constant)."""
+    # solve at each load and collect the invariant BF x load
     rows, inv = [], []
     for ax in LOADS:
         bf = fn(ax)
         rows.append({'axial': ax, 'bf': bf})
         if bf:
             inv.append(bf * abs(ax) / 1000.0)
+    # dispersion of the invariant and of the raw factor
     spread = 100 * (max(inv) - min(inv)) / min(inv) if len(inv) > 1 and min(inv) > 0 else float('nan')
     bfs = [r['bf'] for r in rows if r['bf']]
     bf_spread = 100 * (max(bfs) - min(bfs)) / min(bfs) if len(bfs) > 1 and min(bfs) > 0 else float('nan')
@@ -108,6 +109,7 @@ def scaling(label, fn):
 def main() -> None:
     res = {}
 
+    # positive control: both healthy models must scale with the load
     print('=== CANARY 1 — positive control: the HEALTHY models must scale with the load ===')
     res['shell_full'] = scaling(
         'validated S8R shell, 60 plies (healthy)',
@@ -122,6 +124,7 @@ def main() -> None:
                      f"not the crop -- no verdict issued")
     print('\n  -> the two healthy models scale within 1%: the measurement is sound.')
 
+    # compare the Abaqus crop value with t^3 scaling of the full panel
     print('\n=== CANARY 2 — is the Abaqus reference physically sound? ===')
     bf_full = R.buckling_factor((FULL, dict(axial=-1000.0, side=0.0, torsion=0.0)))
     expected = bf_full * (0.3 / 6.0) ** 3
@@ -134,11 +137,13 @@ def main() -> None:
     res['abaqus_sanity'] = {'bf_full_6mm': bf_full, 't3_expected': expected,
                             'abaqus_crop': ABAQUS_CROP_BF, 'factor_from_expected': factor}
 
+    # measure the invariant on the 3-ply crop
     print(f"\n=== DECISIVE TEST — the 3-ply crop (0.3 mm), the deck of the 298x ===")
     res['solid_crop3'] = scaling(
         'C3D8I solid, 3-ply crop (0.3 mm)',
         lambda ax: solid_buckling_factor(CROP3, axial=ax, side=0.0))
 
+    # refine through the thickness at constant thickness
     print('\n=== SIDE TEST — through-thickness refinement at CONSTANT THICKNESS ===')
     print('  (locking relaxes under refinement; a spurious eigenvalue does not)')
     refine = []
@@ -149,6 +154,7 @@ def main() -> None:
         print(f"    {k} elem/ply (nz={len(seq)}, thickness 0.3 mm): BF = {bf}")
     res['through_thickness_refinement'] = refine
 
+    # list the first eigenvalues of the crop
     print('\n=== SIDE TEST — the first eigenvalues of the crop (is there a cluster at ~1.0?) ===')
     spec = all_factors(CROP3, -1000.0, nbuck=10)
     print(f"    {[round(v, 4) for v in spec[:10]]}")
@@ -163,11 +169,11 @@ def main() -> None:
     print(f"    3-ply crop     {crop_spread:12.2f}%   <-- the deck of the 298x")
     print(f"  (the load varies by 1000x; the BF of the crop varies by only "
           f"{res['solid_crop3']['bf_spread_pct']:.1f}%, i.e. it is almost invariant)")
-    # Gate deliberately written in NEGATED form: `nan > GATE` is False, so with the
-    # direct form a completely failed crop measurement (all solid_buckling_factor
-    # None -> spread NaN) fell on the 'locking' branch, i.e. it emitted FROM ZERO DATA exactly
-    # the explanation that this experiment exists to put to the test. This way the NaN
-    # falls on the 'spurious'/error side, as the canary at the top of the file already does.
+    # Gate deliberately written in NEGATED form: `nan > GATE` is False, so with the direct
+    # form a completely failed crop measurement (all solid_buckling_factor None -> spread NaN)
+    # would fall on the 'locking' branch, emitting FROM ZERO DATA the explanation this
+    # experiment exists to test. This way NaN falls on the 'spurious'/error side, as the
+    # canary at the top of the file does.
     if not (crop_spread <= INVARIANCE_GATE):
         verdict = 'spurious'
         print(f"  > {INVARIANCE_GATE:.0f}%: the number is NOT the eigenvalue of the posed problem. A")
@@ -185,6 +191,7 @@ def main() -> None:
     res['verdict'] = verdict
     res['crop_invariant_spread_pct'] = crop_spread
 
+    # write the results to JSON
     OUT.write_text(json.dumps({
         'question': "is the 298x of panel (B) locking of the C3D8I or a spurious eigenvalue?",
         'crop_deck': {'sequence': CROP3, 'thickness_mm': 0.3,

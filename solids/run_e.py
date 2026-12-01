@@ -1,7 +1,7 @@
 """Campaign E of PREREG_E_2026-10-03.md: the thick part on S8 at 100 plies, table in C++, the arms of campaign B, loads
 scaled per case so that the median buckling factor of 200 exact draws equals that of campaign B.
-    setup (once, writes d_setup.json):      python run_d.py setup NPROC
-    runs on node k of K (d_runs_<host>.jsonl): python run_d.py run K k NPROC
+    setup (once, writes e_setup.json):      python run_e.py setup NPROC
+    runs on node k of K (e_runs_<host>.jsonl): python run_e.py run K k NPROC
 DRY=1: 20 evaluations, 1 seed, separate files. REV=1: the slice in reverse order, so that a second node can
 work on a slice from the other end; a run is deterministic from its seed, so a run done twice must coincide."""
 import json, multiprocessing as mp, os, platform, random, sys, time
@@ -46,6 +46,7 @@ def calib_job_c(args):
     import math
     from optimisers.constrained_search import gen_valid, gen_guided
     rng = random.Random(1000 * N_ + 97 * len(SIGMA8) + 7 * len(pref) + sum(abs(x) for x in pref) + ord(gen[0]))
+    # sample half-stacks from the generator being replaced, to set the target
     m, words = N_ // 2, []
     while len(words) < 300:
         if gen == 'dga':
@@ -56,12 +57,13 @@ def calib_job_c(args):
             if s_: words.append(s_)
     target = HB.mean_pref(words, pref)
     beta = LT.calibrate_beta(TBL['T'], pref, target, rng, n=400)
-    wd = LT.CWeighted.pref(TBL['T'], pref, beta)          # ONE table, then 1000 draws (the run_b bug of 01/10)
+    wd = LT.CWeighted.pref(TBL['T'], pref, beta)          # ONE table, then 1000 draws (as run_b.calib_job)
     got = HB.mean_pref([wd.draw(rng) for _ in range(1000)], pref)
     return dict(alpha=a, N=N_, gen=gen, pref=pref, target=target, beta=beta, achieved=got)
 
 
 def setup(nproc):
+    # C++ table, then beta calibration and the load scale per case from 200 exact draws
     TBL['T'] = LT.CTable(SIGMA8, N)
     keys = [(A, N, gen, pref) for gen, seeds in (('dga', HB.DGA_SEEDS), ('ga', HB.GA_SEEDS), ('pso', HB.PSO_SEEDS))
             for pref in seeds if pref]
@@ -81,6 +83,7 @@ def setup(nproc):
 
 
 def run(K, k, nproc):
+    # arenas per case at the scaled loads, sharing one table
     st = json.loads(SETUP.read_text())
     install_cases(st['scale'])
     betas = {(r['gen'], tuple(r['pref'])): r['beta'] for r in st['calib']}
@@ -90,6 +93,7 @@ def run(K, k, nproc):
         ar = LT.CArena.__new__(LT.CArena); ar.__dict__.update(base.__dict__)
         ar.obj, ar.mu = RB.make_obj(c + '_t'), st['mu'][c]['mu']
         AR[c] = ar
+    # this node's slice, minus the runs already recorded
     jobs = [(c, arm, s) for c in CASES for arm in HB.ARMS for s in range(SEEDS)][k::K]
     out = HERE / f"e_runs{'_dry' if DRY else ''}_{platform.node()}.jsonl"
     done = set()
@@ -100,6 +104,7 @@ def run(K, k, nproc):
     if os.environ.get('REV') == '1':            # walk the slice from the end (a second node on the same slice)
         jobs = jobs[::-1]
     print(f'{platform.node()}: {len(jobs)} runs (slice {k}/{K}), {nproc} processes', flush=True)
+    # run the slice, appending each record as it arrives
     t0 = time.time(); n = 0
     with mp.get_context('fork').Pool(nproc) as pool, out.open('a') as f:
         for r in pool.imap_unordered(job, jobs):

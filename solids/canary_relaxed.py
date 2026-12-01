@@ -4,6 +4,7 @@ import random, sys, time
 from relaxed_fe import CS, blf, f1, onehot
 from fe.reference_cases import first_freq
 S8 = [0, 30, -30, 45, -45, 60, -60, 90]
+# compare relaxed and production solves on random one-hot laminates
 rng = random.Random(3); worst = 0.0; log = []
 for t in range(4):
     h = [rng.choice(S8) for _ in range(24)]
@@ -22,6 +23,7 @@ print('max rel diff', f'{worst:.2e}', 'CANARY OK' if worst < 1e-5 else 'CANARY F
 h = [rng.choice(S8) for _ in range(24)]; hf = [-a if a not in (0, 90) else a for a in h]
 a1, a2 = blf(onehot(h, S8), S8, CS.CASES['c2_side']), blf(onehot(hf, S8), S8, CS.CASES['c2_side'])
 print(f'bite: shear {a1:.5f} vs sign-flipped {a2:.5f}', 'OK (differs)' if abs(a1 - a2) / a1 > 1e-4 else 'NO BITE')
+# write the canary record
 import json, platform
 json.dump(dict(host=platform.node(), rows=log, max_rel_diff=worst, bite=dict(shear=a1, sign_flipped=a2)),
           open('canary_relaxed.json', 'w'), indent=1)

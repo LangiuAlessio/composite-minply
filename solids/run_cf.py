@@ -17,6 +17,7 @@ def job(args):
     return dict(alpha=a, case=c, arm=arm, seed=seed, **s)
 
 def main():
+    # one arena per (alphabet, case), penalty from the median of 2000 exact draws
     for a, alpha in (('S4', SIGMA4), ('S8', SIGMA8)):
         L = Language.build(Spec(alpha, 48)); L.g = None
         rng = random.Random(4242); hs = [L.sample(rng) for _ in range(2000)]
@@ -28,6 +29,7 @@ def main():
             ar.auto = E4.Auto(list(alpha), ar.sp); ar.obj = obj; ar.mu = 0.5 * lam_med
             AR[(a, c)] = ar
             print(a, c, 'lam_med', round(lam_med, 4), flush=True)
+    # run every (block, arm, seed) in shuffled order
     jobs = [(a, c, arm, s) for (a, c) in AR for arm in ARMS for s in range(SEEDS)]
     random.Random(1).shuffle(jobs)
     t0 = time.time(); out = []
@@ -36,6 +38,7 @@ def main():
             out.append(r)
             if (k + 1) % 40 == 0:
                 print(f'{k+1}/{len(jobs)} ({time.time()-t0:.0f}s)', flush=True)
+    # write all runs at the end
     (HERE / 'cf_runs.json').write_text(json.dumps(dict(budget=BUDGET, seeds=SEEDS, runs=out)))
     print(f'done in {time.time()-t0:.0f}s', flush=True)
 

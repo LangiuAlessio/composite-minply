@@ -1,13 +1,9 @@
 #!/usr/bin/env python3
 """Abaqus/Viewer-style rendering for the three views of the reference model.
 
-Why it exists. Until 2026-07-27 Figures 1-3 were screenshots from the original Abaqus session,
-at 172/186/189 dpi against the 600 that journals ask for. Redoing them in-house solved the
-resolution but changed the look: flat maps with axes in millimetres instead of the
-three-dimensional views of the originals. The authors preferred them as they were
-(2026-07-28), so the views are recomputed here BUT drawn like the originals: same colour scale,
-same banded legend, same axis triad, solid block in axonometric view. Vector output, so
-resolution ceases to be a quantity in play.
+Figures 1-3 are computed in-house with CalculiX but drawn like the original Abaqus views of the
+reference model: same colour scale, same banded legend, same axis triad, solid block in
+axonometric view. Output is vector, so resolution is not a quantity in play.
 
 The colour ramp is NOT invented nor approximated by a matplotlib colormap: the twelve
 colours are sampled pixel by pixel from the legend of the
@@ -34,8 +30,7 @@ FONT = 'DejaVu Sans'
 # View and focal length calibrated on the original figure, not chosen by eye. The four vertices
 # of the panel in the original figure sit at (443,144), (1066,141), (977,336), (322,409)
 # pixels: the two short edges measure 290 and 214 px, i.e. the original view has
-# PERSPECTIVE -- in orthographic they would be equal, which is why the first
-# attempt, orthographic, could not resemble it however much the angles were turned.
+# PERSPECTIVE -- in orthographic they would be equal, so no orthographic view can match it.
 #
 # The Procrustes fit on the four vertices gives a residual of 2.6% ONLY if reflections are
 # admitted: the original view is mirrored with respect to our axes, because in that model the width
@@ -50,8 +45,8 @@ ELEV, AZIM, FOCAL = 20.0, -60.0, 1.5
 # 1.94 against the real 2.0 (in Figure 1 it is 2.53), i.e. it is seen almost perpendicularly
 # instead of edge-on. Hence the high elevation of the modal view.
 ELEV_FREQ, AZIM_FREQ = 68.0, -80.0
-# The azimuth was rotated from -96 to -80 to SEPARATE the Y and Z axes of the triad, which at -96
-# were projected almost on top of each other (2-6 degrees apart; at -80 they are 10). Rotating
+# The azimuth is -80 rather than -96 to SEPARATE the Y and Z axes of the triad, which at -96
+# project almost on top of each other (2-6 degrees apart; at -80 they are 10). Rotating
 # the azimuth does however tilt the lower edge of the panel: the `roll` -- rotation in the image
 # plane, which touches neither view nor field -- brings it back to horizontal. The value is not
 # by eye: it is a bisection on the angle of the projected edge, which closes at 0.00 degrees.
@@ -77,17 +72,16 @@ def legend_box(fig, title: str, bounds, xy=(0.015, 0.42), size=None,
     """The Abaqus legend: stacked bands, tick marks, values on the right, black frame.
 
     The height is NOT a fixed fraction of the figure: it is computed from the thirteen labels
-    it must contain, at the size in points they will have. With a fixed fraction the
-    legend fitted as long as the figure was large and collapsed as soon as it was shrunk --
-    which is exactly what was done to print it at 1:1 in a column.
+    it must contain, at the size in points they will have. A fixed fraction would make the
+    legend collapse when the figure is shrunk to print at 1:1 in a column.
     """
     W, H = (s * 72 for s in fig.get_size_inches())          # figure in points
     fx, fy = (lambda p: p / W), (lambda p: p / H)           # points -> figure fraction
     lx, ly = xy
     # The frame starts 5 pt to the left of the colour bar: if `lx` is closer to the margin
     # than that, the LEFT side of the box falls outside the canvas and vanishes -- the other
-    # three remain, and the legend looks open on the left. It really happened, with lx=0.015 on
-    # a 295 pt figure. We move inwards instead of drawing a clipped rectangle.
+    # three remain, and the legend looks open on the left (e.g. lx=0.015 on a 295 pt figure).
+    # We move inwards instead of drawing a clipped rectangle.
     lx = max(lx, fx(6.0))
     if size is None:
         lw = fx(10.0)                                        # colour bar, 10 pt
@@ -101,8 +95,8 @@ def legend_box(fig, title: str, bounds, xy=(0.015, 0.42), size=None,
                                          edgecolor='none', zorder=5))
     label_w = fx(fontsize * 0.62 * max(len(fmt.format(b)) for b in bounds))
     # The TITLE can be wider than the column of labels -- "S, S11 [MPa]" against
-    # "331" -- and then it breaks through the frame on the right. It happened with the 5.6 pt body of
-    # figure 3 (2026-07-29). The title width is MEASURED on the renderer instead of
+    # "331" -- and then it breaks through the frame on the right (as with the 5.6 pt body of
+    # figure 3). The title width is MEASURED on the renderer instead of
     # being estimated from an average character width: the estimate fails on titles with
     # parentheses and digits, and it is the kind of error that is only seen in print.
     title_art = fig.text(lx - fx(3), ly + lh + fy(fontsize * 1.4), title,
@@ -133,8 +127,8 @@ def axis_triad(fig, ax, scale, xy=(0.30, 0.13), length=0.052, figsize=(7.2, 3.0)
 
     The directions are taken from a SMALL displacement around the centre of the scene, not
     from the full axis vectors: in perspective projection the projected direction depends
-    on where the point is, and using (LX,0,0) gave a triad that contradicted the drawing --
-    X pointed up while the long side of the panel was horizontal.
+    on where the point is, and using (LX,0,0) gives a triad that contradicts the drawing
+    (X pointing up while the long side of the panel is horizontal).
     """
     M = ax.get_proj()
     c = np.array([scale[0] / 2, scale[1] / 2, 0.0])
@@ -144,7 +138,7 @@ def axis_triad(fig, ax, scale, xy=(0.30, 0.13), length=0.052, figsize=(7.2, 3.0)
     ar = figsize[0] / figsize[1]
     # The labels sit at DIFFERENT distances from the origin (Z further out, Y further in): with
     # the nearly top-down view of the modal figure, Y and Z are projected about ten degrees
-    # from each other and with the same radius the two texts ended up printed on top of each other.
+    # from each other, and with the same radius the two texts would overlap.
     for name, vec, col, lab_r in (('X', c + [eps, 0, 0], (0.85, 0, 0), 1.45),
                                   ('Y', c + [0, eps, 0], (0, 0.60, 0), 1.30),
                                   ('Z', c + [0, 0, eps], (0, 0, 0.85), z_label_r)):
@@ -171,11 +165,13 @@ def draw_deformed_surface(fig, ax, xy, U, mag, ampl=AMPL, elev=ELEV, azim=AZIM,
     """
     from matplotlib.tri import Triangulation, UniformTriRefiner, LinearTriInterpolator
 
+    # normalised magnitude and deformed coordinates
     mn = mag / mag.max()
     LX, LY = xy[:, 0].max(), xy[:, 1].max()
     scale = ampl * LX / np.abs(U).max()
     P = np.column_stack([xy[:, 0] + scale * U[:, 0], xy[:, 1] + scale * U[:, 1],
                          scale * U[:, 2]])
+    # refine field and coordinates for smooth colour bands
     tri = Triangulation(xy[:, 0], xy[:, 1])
     ref = UniformTriRefiner(tri)
     rtri, rvals = ref.refine_field(mn, triinterpolator=LinearTriInterpolator(tri, mn),
@@ -183,10 +179,12 @@ def draw_deformed_surface(fig, ax, xy, U, mag, ampl=AMPL, elev=ELEV, azim=AZIM,
     rP = [ref.refine_field(P[:, k], triinterpolator=LinearTriInterpolator(tri, P[:, k]),
                            subdiv=subdiv)[1] for k in range(3)]
     P = np.column_stack(rP)
+    # colour each refined face by its mean band
     faces = P[rtri.triangles]
     cols, _ = band_colors(rvals[rtri.triangles].mean(1), 0.0, 1.0)
     ax.add_collection3d(Poly3DCollection(faces, facecolors=cols, edgecolors=cols,
                                          linewidths=0.25, shade=False, antialiased=False))
+    # true-proportion axes in perspective at the fitted view
     zr = max(np.abs(P[:, 2]).max(), 1e-9)
     ax.set_xlim(0, LX)
     ax.set_ylim(0, LY)
@@ -246,15 +244,12 @@ def draw_solid_block(ax, field, X, Y, Z, elev=24, azim=-62, focal=2.5, k=6, pad=
     camera AWAY: the block stays identical, it shrinks inside the frame. This is needed because
     mplot3d **clips to its own frame, which is a SQUARE**: `ax.get_window_extent()`
     is not the rect passed to `add_axes` -- mplot3d takes its shorter side and centres it.
-    Our block, wide and low, came out projected **2.9% wider than the square**
-    and the two ends were cut OFF THERE, halfway across the canvas: invisible to a check
-    on the ink at the figure border, which indeed said "clean" for two rounds while
-    the corners were really disappearing (the user's remark, 2026-07-29, three times before
-    we looked in the right place). With `pad=0.10` the block occupies 93.5% of the side and
-    leaves 3.2% of room on each side. The corresponding gate is in `fig3_candidate.py`: it draws
-    with and without `set_clip_on`, and the two inks must coincide EXACTLY.
-    The modal views do not have the problem (a flat surface fits inside): verified
-    with the same comparison, zero pixels of difference.
+    Without padding the block, wide and low, projects **2.9% wider than the square** and its
+    two ends are cut THERE, halfway across the canvas, which a check on the ink at the figure
+    border cannot see. With `pad=0.10` the block occupies 93.5% of the side and leaves 3.2% of
+    room on each side. `fig_fe_views.save()` enforces it: it draws with and without clipping, and
+    the two inks must coincide EXACTLY. The modal views do not have the problem (a flat surface
+    fits inside): same comparison, zero pixels of difference.
     """
     nx, ny, nz = len(X) - 1, len(Y) - 1, len(Z) - 1
     quads, vals = [], []

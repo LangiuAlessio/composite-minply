@@ -35,6 +35,7 @@ def job(args):
 
 def main():
     nproc = int(sys.argv[1]) if len(sys.argv) > 1 else 30
+    # one arena per (alphabet, case)
     for a, alpha in (('S4', SIGMA4), ('S8', SIGMA8)):
         L = Language.build(Spec(alpha, N)); L.g = None
         for c in CASES:
@@ -53,6 +54,7 @@ def main():
             meds[(a, c)] = vals[100]
             ar.mu = 0.5 * meds[(a, c)]
             print(a, c, 'median BLF', round(meds[(a, c)], 4), flush=True)
+    # skip the runs already recorded
     done = set()
     if OUT.exists():
         for l in OUT.read_text().splitlines():
@@ -60,6 +62,7 @@ def main():
     jobs = [(a, c, arm, s) for (a, c) in AR for arm in ARMS for s in range(SEEDS)
             if (a, c, arm, s) not in done]
     random.Random(1).shuffle(jobs)
+    # run every (block, arm, seed), appending each record as it arrives
     t0 = time.time()
     with mp.get_context('fork').Pool(nproc) as pool:
         for k, r in enumerate(pool.imap_unordered(job, jobs)):

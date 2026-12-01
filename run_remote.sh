@@ -12,12 +12,9 @@
 set -euo pipefail
 
 MODULE="${1:?usage: run_remote.sh <python.module.path>}"
-# Host to run on, and remote directory. They used to be hard-wired to the home host: parametrised on
-# 2026-08-26 for the public release, because a tool that is published must not carry around
-# the network topology of whoever wrote it.
+# Host to run on, and remote directory, both from the environment: no host is hard-wired.
 REMOTE="${CCX_REMOTE:?set CCX_REMOTE to an ssh host with CalculiX installed, e.g. CCX_REMOTE=mybox}"
-# ⚠️ No quotes inside ${:-}: they stayed LITERAL, the tilde was not expanded by the remote and the
-# `cd` failed for anyone who did not set CCX_REMOTE_DIR -- i.e. with the default, always.
+# No quotes inside ${:-}: they would stay LITERAL and the remote `cd` would fail on the default.
 RDIR="${CCX_REMOTE_DIR:-composite-opt-code}"
 HERE="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 

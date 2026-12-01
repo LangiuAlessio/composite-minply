@@ -64,7 +64,7 @@
  ],
  "solver": "CalculiX",
  "ccx_bin": "ccx_2.21",
- "note": "replaces the three Abaqus views extracted from the co-author's .docx (172/186/189 dpi)",
+ "note": "the three views of the reference model (Figures 1-3), solved in CalculiX and drawn as vector PDF",
  "buckling": {
   "case": "axial+shear (validation anchor)",
   "loads_N": {

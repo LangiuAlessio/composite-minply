@@ -8,6 +8,7 @@ HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE.parent))
 import heuristics_b as HB
 from heuristics_b import E4, Spec
+# load the shared library and declare the C signatures
 _lib = ctypes.CDLL(str(HERE / ('liblamtable.dylib' if sys.platform == 'darwin' else 'liblamtable.so')))
 _lib.lt_build.restype = ctypes.c_void_p; _lib.lt_build.argtypes = [ctypes.c_int, ctypes.c_int]
 _lib.lt_total.restype = ctypes.c_double; _lib.lt_total.argtypes = [ctypes.c_void_p]
@@ -68,6 +69,7 @@ def calibrate_beta(T, pref, target, rng, n=400):
     if not pref:
         return 0.0
     lo, hi = -4.0, 8.0
+    # bisection on beta against the target mean of preferred plies
     for _ in range(18):
         mid = 0.5 * (lo + hi)
         wd = CWeighted.pref(T, pref, mid)

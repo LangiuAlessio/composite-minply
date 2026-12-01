@@ -11,8 +11,8 @@ satisfies EVERY constraint at the common buckling target (BLF >= 4, load scale 1
     delamination index   Q = sigma_33 / sigma_33_allow < 1   (sigma_33_allow = 10 MPa)
     manufacturing        symmetric + balanced + 10% rule + disorientation/contiguity
 
-It outputs the six explicit stacking sequences the coauthors asked for, so they can be
-validated independently. Each laminate is symmetric, so only the half-stack (outer surface
+It outputs the six explicit stacking sequences, so they can be validated independently. Each
+laminate is symmetric, so only the half-stack (outer surface
 to mid-plane) is reported; the full laminate is the half followed by its mirror, [...]_s.
 
 Method: budget-converged guided genetic algorithm (population 40, 24 generations, two random
@@ -20,16 +20,14 @@ seeds, best taken). Buckling on the validated 2D S8R shell; strength/displacemen
 solid; delamination by equilibrium interlaminar-stress recovery. All FE solves use CalculiX
 (ccx). Designed to run on a 32-core compute node.
 
-WARNING (2026-07-20 pre-submission audit, finding A1): this script DOES NOT EVALUATE THE
-FIRST NATURAL FREQUENCY, although the manuscript declares f1 > 600 Hz as Constraint 4. The
-docstring used to claim "Buckling/frequency on the validated 2D S8R shell" -- it was wrong;
-the feasibility test below is bf/sigma/disp/Q only. Recomputing f1 on the six delivered
-half-stacks showed the two C1 designs at 590.8 (set1) and 590.2 Hz (set2): both INFEASIBLE
-against the stated constraint. C2 and C3 pass (617-688 Hz). The corrected C1 design at 48
-plies is produced by exp3b_c1_freq_constrained.py, which imposes the frequency gate. Do not
-re-run this script to regenerate the C1 row.
+WARNING: this script DOES NOT EVALUATE THE FIRST NATURAL FREQUENCY, although the manuscript
+declares f1 > 600 Hz as Constraint 4; the feasibility test below is bf/sigma/disp/Q only. On
+the six delivered half-stacks f1 puts the two C1 designs at 590.8 (set1) and 590.2 Hz (set2),
+INFEASIBLE against that constraint; C2 and C3 pass (617-688 Hz). The C1 design at 48 plies is
+produced by exp3b_c1_freq_constrained.py, which imposes the frequency gate. Do not use this
+script to regenerate the C1 row.
 
-The load magnitudes match the manuscript's load-case table (checked 2026-07-22).
+The load magnitudes match the manuscript's load-case table.
 
 Usage (on a compute node):
     CCX_BIN=ccx \\
@@ -43,8 +41,7 @@ import random
 import time
 import multiprocessing as mp
 
-# FE evaluator + optimiser (synced toolchain). In the cleaned bundle these become
-# `from optimisers.constrained_search import ...` / `from fe.interlaminar import interlaminar`.
+# FE evaluator and optimiser.
 from optimisers.constrained_search import (
     ga_best, static_metrics, CASES, STATIC_LOAD, ALPHABETS, SIGMA_MAX, DISP_MAX,
 )
@@ -79,12 +76,14 @@ def evaluate(case_name: str, n: int, alpha: list[int], pool) -> dict:
     delamination index Q, the symmetric half-stack, and a feasibility flag.
     """
     case = CASES[case_name]
+    # keep the best design over the seeds
     best_bf, best_seq = -1.0, None
     for seed in SEEDS:
         bf, seq = ga_best(case, n, alpha, pool, random.Random(seed), pop=POP, gens=GENS, guided=True)
         if seq is not None and bf > best_bf:
             best_bf, best_seq = bf, seq
 
+    # shell constraints under the static load
     metrics = static_metrics((best_seq, STATIC_LOAD))
     shell_ok = (
         best_bf >= case["threshold"]
@@ -92,15 +91,12 @@ def evaluate(case_name: str, n: int, alpha: list[int], pool) -> dict:
         and metrics["sy"] < SIGMA_MAX
         and metrics["disp"] < DISP_MAX
     )
-    # The delamination check is the last gate, and it used to fail SILENTLY: a bare
-    # `except Exception: Q = None` turned an interlaminar solve that never ran into a row
-    # indistinguishable from one that ran and passed the shell checks but failed on Q. Both
-    # came out `feasible: false`, the ascending sweep never broke, and it ran to the
-    # manufacturing cap. That is what produced data/exp3_minply_sequences.json, whose sweep
-    # rows all carry `Q: null, feasible: false` while `delivered` reports the same ply counts
-    # and buckling factors as feasible with a real Q: the two blocks come from passes in
-    # which the solid solver was, respectively, unavailable and available. The error is now
-    # recorded in the row and re-raised unless the caller opts out.
+    # The delamination check is the last gate. A failed interlaminar solve must not read as a
+    # design that fails on Q: both would be `feasible: false` and the ascending sweep would run
+    # on to the manufacturing cap. The error is recorded in the row and re-raised unless the
+    # caller opts out. In data/exp3_minply_sequences.json the sweep rows carry `Q: null,
+    # feasible: false` (pass without the solid solver) while `delivered` reports the same ply
+    # counts and buckling factors as feasible with a real Q (pass with the solid solver).
     Q, delam_error = None, None
     if shell_ok:
         try:
@@ -130,11 +126,13 @@ def evaluate(case_name: str, n: int, alpha: list[int], pool) -> dict:
 
 
 def main() -> None:
+    # resolve the output path
     out_path = os.path.join(os.path.dirname(os.path.abspath(__file__)),
                             "..", "data", "exp3_minply_sequences.json")
     out_path = os.path.abspath(out_path)
     os.makedirs(os.path.dirname(out_path), exist_ok=True)
 
+    # sweep ply counts upwards per alphabet and case until a design is feasible
     nproc = int(os.environ.get("NPROC", str(os.cpu_count())))
     pool = mp.get_context("fork").Pool(nproc)
     t_start = time.time()
@@ -169,9 +167,11 @@ def main() -> None:
         pool.close()
         pool.join()
 
+    # write the final JSON
     results["total_secs"] = round(time.time() - t_start)
     json.dump(results, open(out_path, "w"), indent=1)
 
+    # print the delivered designs
     print("\n=== DELIVERED MINIMUM-PLY STACKING SEQUENCES ===", flush=True)
     for alpha_name in ("set1", "set2"):
         for case_name in ("c1_axial", "c2_side", "c3_combo"):

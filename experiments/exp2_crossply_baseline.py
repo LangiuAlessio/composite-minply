@@ -19,6 +19,7 @@ def main():
     seq = [0, 90] * 15
     seq = seq + seq[::-1]            # [0/90]_15s, 60 plies
     print(f"cross-ply [0/90]_15s, {len(seq)} plies")
+    # buckling factor on each reference case against Abaqus
     for cn, case in CASES_V1.items():
         bf = buckling_factor((seq, case))
         print(f"  {cn}: ccx BF = {bf:6.2f}   (Abaqus reference {REF_ABAQUS[cn]})")

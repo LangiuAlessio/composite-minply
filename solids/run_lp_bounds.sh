@@ -4,6 +4,7 @@
 cd "$(dirname "$0")"
 export CCX_BIN=${CCX_BIN:-ccx}
 PY=${PY:-python3}
+# every mode, alphabet and (case, N), one log per run
 for mode in "" "--cuts"; do
   for a in S4 S8; do
     for cn in "c1_axial 48" "c1_axial 46" "c2_side 50" "c2_side 48" "c3_combo 54" "c3_combo 52"; do

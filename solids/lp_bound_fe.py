@@ -26,10 +26,12 @@ def _job(a):
 
 def evaluate(pool, X, alpha, case, grad):
     """value (and forward-difference gradient) of lam and f1^2 at X."""
+    # point and its forward-perturbed copies
     pts = [X]
     if grad:
         for i in range(X.size):
             Y = X.copy().ravel(); Y[i] += H; pts.append(Y.reshape(X.shape))
+    # solve every point in parallel
     jobs = [(p, alpha, case) for p in pts] + [(p, alpha, 'f1') for p in pts]
     v = np.array(pool.map(_job, jobs)); n = len(pts)
     lam, fs = v[0], v[n]
@@ -102,12 +104,14 @@ def lp_step(g, gf, fs, m, alpha, X0, delta, phase1=False):
 def main():
     global CUTS
     global ITERS
+    # parse arguments
     args = [x for x in sys.argv[1:] if x not in ('--cuts', '--long')]; CUTS = '--cuts' in sys.argv
     ITERS = 80 if '--long' in sys.argv else ITERS
     a, N, case = args[0], int(args[1]), args[2]
     workers = int(args[3]) if len(args) > 3 else 9
     alpha, m = ALPHAS[a], N // 2
     out = HERE / f'lp_bound_fe_{a}_N{N}_{case}{"_cuts" if CUTS else ""}.json'
+    # uniform mixture as the start
     X = np.full((m, len(alpha)), 1.0 / len(alpha)); delta = 0.25
     Aeq, beq, Aub, bub, lo, hi = constraints(m, alpha, X)        # project the start onto the constraints
     if min(bub) < 0:
@@ -115,10 +119,12 @@ def main():
                     bounds=list(zip(lo, hi)), method='highs')
         assert r.status == 0, 'no feasible start: ' + r.message
         X = np.clip(X + r.x.reshape(X.shape), 0, 1)
+    # sequential LP with a trust region
     hist, LB, UB, UBF, t0 = [], -1.0, float('inf'), float('inf'), time.time()
     with Pool(workers) as pool:
         lam, fs, g, gf = evaluate(pool, X, alpha, case, True)
         for it in range(ITERS):
+            # certificates from the linearisation at the iterate
             _, ub_lin = lp_step(g, gf, fs, m, alpha, X, None)    # certified (given concavity)
             if ub_lin is not None:
                 UB = min(UB, lam + ub_lin)
@@ -127,8 +133,10 @@ def main():
                 UBF = min(UBF, fs + ubf_lin)
             if fs >= FMIN ** 2:
                 LB = max(LB, lam)
+            # trust-region step
             phase1 = fs < FMIN ** 2
             d, gain = lp_step(g, gf, fs, m, alpha, X, delta, phase1)
+            # record the iterate
             rec_phase = 'freq' if phase1 else 'blf'
             rec = dict(it=it, phase=rec_phase, lam=lam, f1=float(np.sqrt(fs)), f1_cap=float(np.sqrt(UBF)), LB=LB, UB=UB, delta=delta,
                        t=round(time.time() - t0, 1))
@@ -137,6 +145,7 @@ def main():
             json.dump(dict(alpha=a, N=N, case=case, cuts=CUTS, LB=LB, UB=UB, f1_cap=float(np.sqrt(UBF)), hist=hist, X=X.tolist()), open(out, 'w'))
             if d is None or (LB > 0 and (UB - LB) < 1e-3 * LB) or delta < 1e-3:
                 break
+            # accept the step or shrink the region
             Xn = np.clip(X + d.reshape(X.shape), 0, 1)
             lam_n, fs_n, _, _ = evaluate(pool, Xn, alpha, case, False)
             pred = gain if gain else 1e-12
@@ -147,6 +156,7 @@ def main():
                 lam, fs, g, gf = evaluate(pool, X, alpha, case, True)
             else:
                 delta *= 0.5
+    # write the final state
     json.dump(dict(alpha=a, N=N, case=case, cuts=CUTS, LB=LB, UB=UB, f1_cap=float(np.sqrt(UBF)), hist=hist, X=X.tolist()), open(out, 'w'))
     print(f'DONE {a} N={N} {case}: LB {LB:.4f}  UB {UB:.4f}  f1 cap {np.sqrt(UBF):.1f} Hz  ({time.time()-t0:.0f}s)', flush=True)
 

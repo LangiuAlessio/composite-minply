@@ -13,6 +13,7 @@ import run_d as RD
 from lang import SIGMA4
 from optimisers import constrained_search as CS
 SEEDS = (18, 5, 19, 14, 11)
+# calibrated arena of the combined case at the campaign D loads
 st = json.loads((HERE / 'd_setup.json').read_text())
 RD.install_cases(st['scale'])
 betas = {(r['gen'], tuple(r['pref'])): r['beta'] for r in st['calib']}
@@ -34,9 +35,11 @@ def invariant(h):
 
 
 if __name__ == '__main__':
+    # replay the seeds and check the scale invariant of their best hits
     with mp.get_context('fork').Pool(int(sys.argv[1])) as pool:
         reps = pool.map(replay, SEEDS)
         for r in reps:
             r['invariant'] = [invariant(h) for h, f in r['hits']]
             print(r['seed'], round(r['best'], 4), [(round(f, 4), round(v['ratio'], 4)) for (h, f), v in zip(r['hits'], r['invariant'])], flush=True)
+    # write the results
     (HERE / 'recover_d.json').write_text(json.dumps(reps, indent=1))

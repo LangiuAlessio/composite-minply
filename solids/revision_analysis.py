@@ -1,12 +1,12 @@
-"""Analysis of the revision campaign (revision_2026-11/PREREG_REVISION_2026-11-16.md), campaigns B, D, E
-re-run with the verification INSIDE the loop (run_revision.py). Same tests as b_analysis / d_analysis / e_analysis
-(one-sided Mann-Whitney, p = max(asymptotic, permutation), Holm over the blocks of a family), plus what the PREREG
-declares for the revision:
-  - Cliff's delta (guided vs original) with 95 % bootstrap CI (10 000 resamples, percentile);
+"""Analysis of campaigns B, D, E with the verification INSIDE the loop (run_revision.py,
+revision_2026-11/PREREG_REVISION_2026-11-16.md); "original" = the same runs without it (b/d/e_runs.jsonl).
+Same tests as b_analysis / d_analysis / e_analysis (one-sided Mann-Whitney, p = max(asymptotic, permutation), Holm over the blocks of a family), plus what the PREREG
+declares:
+  - Cliff's delta (guided vs unguided arm) with 95 % bootstrap CI (10 000 resamples, percentile);
   - Wilcoxon signed-rank paired on the seed index, as a SENSITIVITY analysis only (seeds are shared as an index,
     the streams diverge at once, run_revision docstring / heuristics_b.py:162);
   - verified best against the best of the original campaign, run by run;
-  - variability bands of the best-so-far traces (median, IQR, 10-90 %) at fixed evaluation counts (R1.3).
+  - variability bands of the best-so-far traces (median, IQR, 10-90 %) at fixed evaluation counts.
     python revision_analysis.py B|D|E FILE...      -> prints, and writes revision_runs/OUTPUT_<camp>.txt
 """
 import json, random, statistics as st, sys
@@ -27,6 +27,7 @@ BLOCKS = [(a, c) for a in ALPHAS for c in CASES]
 NEED = 4 if camp == 'B' else 2                       # confirmed in >= 4 of 6 blocks (B), >= 2 of 3 (D, E)
 CHECK = (50, 100, 200, 400, 688)
 
+# load the verified runs and the original ones
 R = {}
 for fn in files:
     for l in Path(fn).read_text().splitlines():
@@ -36,6 +37,7 @@ for l in (HERE / ORIG).read_text().splitlines():
     r = json.loads(l); O[(r['alpha'] if camp == 'B' else ALPHAS[0], r['case'], r['arm'], r['seed'])] = r
 assert len(R) == {'B': 960, 'D': 480, 'E': 480}[camp], f'{len(R)} runs: incomplete'
 
+# per-block samples for M2' and M4
 def runs(a, c, arm): return [R[(a, c, arm, s)] for s in range(20)]
 def m2p(r): return r['first_abs'] if r['first_abs'] is not None else MISS
 M2p = {(a, c, arm): [m2p(r) for r in runs(a, c, arm)] for a, c in BLOCKS for arm in ARMS}
@@ -64,6 +66,7 @@ def wil(x, y, alt):
         return 1.0
     return wilcoxon(x, y, alternative=alt, zero_method='wilcox').pvalue
 
+# report header
 out = []; P = out.append
 P(f'Revision campaign {camp}: {len(R)} runs, budget {B}, verification inside the loop (amendment A1)')
 
@@ -93,7 +96,7 @@ for fam, (u, g) in FAM.items():
     family(f"H1-{fam}: {g} reaches admissible BLF>=4 with fewer evaluations than {u} (M2', one-sided less)", M2p, g, u, 'less')
     family(f"H2-{fam}: {g} final best >= {u} (M4, one-sided greater)", M4, g, u, 'greater')
 
-# ---- variability bands of the best-so-far traces (R1.3) ------------------------------------------------
+# ---- variability bands of the best-so-far traces ------------------------------------------------------
 def bsf(r, e):
     v = -1.0
     for ee, vv in r['trace']:
@@ -117,6 +120,7 @@ for a, c in BLOCKS:
             cells.append(f'{q(xs, .5):.3f} [{q(xs, .25):.3f},{q(xs, .75):.3f}] {{{q(xs, .1):.3f},{q(xs, .9):.3f}}}')
         P(f'  {arm:>6} ' + ' | '.join(cells))
 
+# print and write the report
 txt = '\n'.join(out); print(txt)
 (HERE / 'revision_runs').mkdir(exist_ok=True)
 (HERE / 'revision_runs' / f'OUTPUT_{camp}.txt').write_text(txt + '\n')

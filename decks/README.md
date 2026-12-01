@@ -1,6 +1,6 @@
 # Source Abaqus decks (input data)
 
-One experiment reads an Abaqus deck of the earlier design study that is **not distributed
+One experiment reads an Abaqus deck of a separate design study that is **not distributed
 here**, because it belongs to that study rather than to this work:
 
     Composite_buckling_3.inp    (60-ply C3D8I solid, ~14k nodes, load case 3 / axial)

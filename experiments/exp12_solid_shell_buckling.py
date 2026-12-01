@@ -12,12 +12,9 @@ This script settles the question by measuring the solid/shell ratio with ccx alo
 If the solid really were wrong by ~300x against the validated shell, the ratio
 would show up here.
 
-VALIDATION DECK, identified on 2026-07-20. Table 7 of the paper does not state
-the sequence used and the deck ("shell_composite.py" in VALIDATION.md) never
-existed in this bundle. It was found by direct search on the 661-node mesh
-of `constrained_search`: it is the 60-ply quasi-isotropic [0/45/-45/90]x15 (6.0 mm, the
-same thickness that VALIDATION.md attributes to the reference laminate), which reproduces
-BOTH buckling rows of the table (canary 1 below).
+VALIDATION DECK. Table 7 of the paper does not state the sequence. The deck is the 60-ply
+quasi-isotropic [0/45/-45/90]x15 (6.0 mm, the reference laminate thickness) on the 661-node
+mesh of `constrained_search`, which reproduces BOTH buckling rows of the table (canary 1 below).
 
 CANARIES (criterion fixed before looking at the results):
   1. the validation deck reproduces the CalculiX column of Table 7 within 0.5%
@@ -119,6 +116,7 @@ def main() -> None:
         rows.append(row)
         print(f"{n:>4} {n*0.1:>6.1f} {sh:>10.4f} {so:>10.4f} {row['ratio']:>14.3f}")
 
+    # sweep the in-plane mesh at the full 60-ply thickness
     print(f"\n=== IN-PLANE RESOLUTION SWEEP (60 plies / 6.0 mm, axial {AXIAL:.0f}) ===")
     sh_ref = shell_bf(SEQ_REF, AXIAL)
     print(f"  reference shell: BF = {sh_ref:.4f}")
@@ -154,6 +152,7 @@ def main() -> None:
         print(f"  -> consequently the axis of panel (B) is correct, and it is the body "
               f"of the paper and the caption of Fig. 9 that must be corrected.")
 
+    # write the measurement and the verdict to JSON
     OUT.write_text(json.dumps({
         'question': "panel (B): is the 298x ccx/Abaqus or ccx/validated-shell?",
         'validation_deck': {'sequence': SEQ_REF, 'n_plies': len(SEQ_REF),

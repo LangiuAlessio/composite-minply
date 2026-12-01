@@ -4,8 +4,7 @@
 (a) maximum buckling load factor over twelve load ratios, recovered by the GA;
 (b) the minimum-thickness dual over eight transverse loads, recovered by EXHAUSTIVE
     ENUMERATION over the balanced symmetric half-stacks -- not by the search. The two
-    panels do not come from the same method, and the legend must say so: until 27/08
-    it said 'this search (GA)' for both, contradicting the paper's own caption.
+    panels do not come from the same method, and the legend says so, as the paper's caption does.
 
 In both panels the published global optimum is the open grey mark (the reference)
 and ours is the filled blue one -- the same convention as the experimental
@@ -32,10 +31,8 @@ from matplotlib.lines import Line2D
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from _style import AXIS, BLUE, GRID, INK, MDPI_LINEWIDTH_IN, REF, SECOND, SURFACE, style
 
-# ⚠️ The paths are computed from the BUNDLE, not from two levels up. `parents[2]` only worked
-# inside the monorepo, where this repo is called `code/` and sits inside the paper folder: in a
-# clone of composite-minply it pointed to the directory ABOVE the clone, and the three figure scripts
-# all failed -- i.e. `reproduce.sh` exited with an error for every reader.
+# Paths are computed from the BUNDLE root (parents[1]), so the script works both in a clone of
+# composite-minply and inside the paper's working tree, where the bundle sits as `code/`.
 BUNDLE = Path(__file__).resolve().parents[1]
 # The figure is written next to the paper if we are in the monorepo, inside the clone otherwise.
 _LEAF = BUNDLE.parent
@@ -51,6 +48,7 @@ def canary(d):
     recovered = sum(r['ga_recovers_optimum'] for r in lam)
     matched = sum(r['match'] for r in thk)
     worst = d['worst_clt_err_pct']
+    # collect every claim the data does not support
     problems = []
     if recovered != len(lam):
         problems.append(f'GA recovers the optimum on {recovered}/{len(lam)} load ratios, not all')
@@ -66,6 +64,7 @@ def canary(d):
 
 
 def main():
+    # load the benchmark data and gate on the canary
     d = json.loads(DATA.read_text())
     nrec, nlam, nthk_ok, nthk, worst = canary(d)
     lam, thk = d['max_buckling'], d['min_thickness']
@@ -120,15 +119,15 @@ def main():
             transform=bx.transAxes, ha='left', va='top', fontsize=6.6, color=SECOND)
     bx.set_title('(b)  Minimum thickness at $N_x=30$', loc='left', color=INK, pad=5)
 
+    # one legend shared by both panels
     fig.legend(handles=[
         Line2D([], [], marker='o', ls='none', ms=6.0, mfc=SURFACE, mec=REF, mew=1.0,
                label='Haftka-Walsh (1992), certified global optimum'),
         Line2D([], [], marker='o', ls='none', ms=3.6, color=BLUE, mec=SURFACE, mew=0.6,
                label='ours: GA in (a), exhaustive enumeration in (b)')],
-        # ⚠️ ncol=1, not 2. The canvas has a FIXED width (it is the printed width, see the
-        # comment on savefig) and with two columns the label lengthened on 27/08 -- which distinguishes
-        # panel (a) from (b) -- overflowed: in the delivered PDF the final «(b)» came out CUT,
-        # and the manuscript included the figure like that. Stacked, the two entries fit whole.
+        # ncol=1, not 2. The canvas has a FIXED width (it is the printed width, see the comment
+        # on savefig) and with two columns the label that distinguishes panel (a) from (b)
+        # overflows, cutting the final «(b)». Stacked, the two entries fit whole.
         loc='outside upper center', ncol=1, frameon=False,
         handletextpad=0.4, labelspacing=0.3, fontsize=7.0)
 

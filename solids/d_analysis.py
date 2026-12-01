@@ -5,11 +5,12 @@ from pathlib import Path
 HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE))
 from fe_analysis_helpers import mw
+# load the campaign records
 R = [json.loads(l) for l in (HERE / 'd_runs.jsonl').read_text().splitlines()]
-# Revision (revision_2026-11/PREREG_REVISION_2026-11-16.md, W1): with REV_RUNS=<runs_D.jsonl> the runs are the
-# ones re-run with the verification INSIDE the loop (run_revision.py): best, first hit, trace and inadmissible share come from
-# there and the post-hoc correction below is not applied (nothing spurious is left to correct); generation times stay
-# those of the original campaign, since the re-runs were timed on different machines.
+# W1 of revision_2026-11/PREREG_REVISION_2026-11-16.md: with REV_RUNS=<runs_D.jsonl> the runs are those of
+# run_revision.py, with the verification INSIDE the loop: best, first hit, trace and inadmissible share come from there
+# and the post-hoc correction below is not applied (no spurious value is left to correct); generation times are those
+# of d_runs.jsonl, since the verified runs are timed on different machines.
 import os
 REVF = os.environ.get('REV_RUNS')
 if REVF:
@@ -17,11 +18,12 @@ if REVF:
     for r in R:
         v = V[(r['case'], r['arm'], r['seed'])]
         r.update({k: v[k] for k in ('best', 'first_abs', 'trace', 'infeasible', 'evals')})
+# setup and constants
 SET = json.loads((HERE / 'd_setup.json').read_text())
 CASES = ('c1_axial', 'c2_side', 'c3_combo')
 ARMS = ('GA-U', 'GA-G', 'ACO-U', 'ACO-G', 'PSO-U', 'PSO-G', 'DGA-F', 'DGA-D')
 MISS = 689
-# Declared correction (after the campaign, as in campaign B): runs whose final value fails the scale invariant of the
+# Declared post-hoc correction (as in campaign B): runs whose final value fails the scale invariant of the
 # verification layer (recover_d.py replays them: 2*BLF(2F)/BLF(F) != 1) are spurious eigenvalues; the run keeps the
 # best value before the spurious solve, and its first hit of BLF >= 4 is recomputed without it.
 REC = json.loads((HERE / 'recover_d.json').read_text())
@@ -29,6 +31,7 @@ SPURIOUS = {('c3_combo', 'ACO-G', x['seed']) for x in REC
             if x['hits'] and abs(x['invariant'][0]['ratio'] - 1) > 0.01 and abs(x['hits'][0][1] - x['best']) < 1e-9}
 if REVF:
     SPURIOUS = set()
+# apply the correction to the spurious runs
 CORRECTED = []
 for r in R:
     if (r['case'], r['arm'], r['seed']) in SPURIOUS:
@@ -36,6 +39,7 @@ for r in R:
         old = r['best']; r['best'] = tr[-1][1] if tr else -1.0; r['trace'] = tr
         r['first_abs'] = next((e for e, v in tr if v >= 4.0), None)
         CORRECTED.append((r['case'], r['arm'], r['seed'], old, r['best']))
+# per-run measures
 rs = lambda c, a: sorted((r for r in R if r['case'] == c and r['arm'] == a), key=lambda r: r['seed'])
 assert len(R) == 480 and all(len(rs(c, a)) == 20 for c in CASES for a in ARMS), 'incomplete campaign'
 M2 = lambda r: r['first_abs'] if r['first_abs'] is not None else MISS
@@ -46,11 +50,13 @@ def holm(ps):
     for k, i in enumerate(o):
         run = max(run, min(1, (len(ps) - k) * ps[i])); res[i] = run
     return res
+# report header
 out = []; P = out.append
 scales = ', '.join('%s %.4f' % (c, SET['scale'][c]) for c in CASES)
 P('Campaign D: S4, N=100, load scales ' + scales + '; 480 runs')
 P('declared correction (spurious eigenvalues, scale invariant failed on replay): ' +
   '; '.join('%s %s seed %d %.4f -> %.4f' % x for x in sorted(CORRECTED)))
+# HD1 and HD2 for each family
 for fam in ('GA', 'ACO', 'PSO'):
     for name, fn, alt in (('HD1 M2\'', M2, 'less'), ('HD2 M4', lambda r: r['best'], 'greater')):
         ps = [mw([fn(r) for r in rs(c, fam + '-G')], [fn(r) for r in rs(c, fam + '-U')], alt)[2] for c in CASES]
@@ -73,6 +79,7 @@ ub = {}
 ABOVE = []
 # runs above the bound explained after the check (recover_d.py): (case, arm, seed) -> reason
 DECLARED = {}
+# compare each case's runs with its LP bound
 for c in CASES:
     f = HERE / f'lp_bound_fe_S4_N100_{c}_t_cuts.json'
     if f.exists():
@@ -85,7 +92,9 @@ for c in CASES:
         P(f"  {c}: bound not available")
 if ABOVE:
     P('CANARY: runs above the bound, not explained: ' + '; '.join('%s %s seed %d %.4f' % x for x in ABOVE))
+# write the text report
 txt = '\n'.join(out); print(txt); (HERE / ('OUTPUT_D_REV_2026-11-18.txt' if REVF else 'OUTPUT_D_2026-10-03.txt')).write_text(txt + '\n')
+# LaTeX table: one row per case and arm
 CN = {'c1_axial': 'axial', 'c2_side': 'shear', 'c3_combo': 'combined'}
 NAME = {'GA-U': 'GA', 'GA-G': 'G-GA', 'ACO-U': 'ACO', 'ACO-G': 'G-ACO', 'PSO-U': 'PSO', 'PSO-G': 'G-PSO', 'DGA-F': 'DGA', 'DGA-D': 'DGA+Draw'}
 lines = []

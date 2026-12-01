@@ -1,5 +1,5 @@
 {
- "note": "Q recomputed with the corrected .frd parser (audit F1, 2026-08-26); the search was NOT redone, only the constraint of the six delivered designs. C1 comes from exp3b (48 plies, frequency constraint imposed), not from the 46 plies of exp3.",
+ "note": "Q recomputed with the fixed-column .frd parser of fe.interlaminar; the search is NOT redone, only the constraint of the six delivered designs. C1 comes from exp3b (48 plies, frequency constraint imposed), not from the 46 plies of exp3.",
  "loads": {
   "axial": 10000.0,
   "side": 3000.0,

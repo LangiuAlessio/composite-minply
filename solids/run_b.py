@@ -38,6 +38,7 @@ def calib_job(args):
     a, N, gen, pref = args
     alpha = SIGMA4 if a == 'S4' else SIGMA8
     ar = AR[(a, N)]
+    # sample half-stacks from the generator being replaced, to set the target
     rng = random.Random(1000 * N + 97 * len(alpha) + 7 * len(pref) + sum(abs(x) for x in pref) + ord(gen[0]))
     m, words = N // 2, []
     while len(words) < 300:
@@ -49,8 +50,8 @@ def calib_job(args):
             if s: words.append(s)
     target = HB.mean_pref(words, pref)
     beta = HB.calibrate_beta(ar.L, pref, target, rng, n=400)
-    # one table, then 1000 draws (until 01/10 the table was rebuilt for every draw: same result, since the
-    # table is deterministic and its build consumes no randomness, but 1000 builds of 3-5 s per job)
+    # one table, then 1000 draws (the table is deterministic and its build consumes no randomness, so one build
+    # serves every draw; a build costs 3-5 s)
     wd = HB.Weighted(ar.L, pref, beta)
     got = HB.mean_pref([wd.draw(rng) for _ in range(1000)], pref)
     return dict(alpha=a, N=N, gen=gen, pref=pref, target=target, beta=beta, achieved=got)
@@ -69,6 +70,7 @@ def main():
         if (a, N) not in AR:
             ar = HB.Arena(alpha, N, None, 0.0); AR[(a, N)] = ar
             print(a, N, 'table built', flush=True)
+    # calibrate beta once per (alphabet, N, generator, preference)
     setup = json.loads(SETUP.read_text()) if SETUP.exists() else {}
     if 'calib' not in setup:
         keys = [(a, N, gen, pref) for (a, N) in AR for gen, seeds in
@@ -78,6 +80,7 @@ def main():
         SETUP.write_text(json.dumps(setup, indent=1))
         for r in setup['calib']:
             print('calib', r, flush=True)
+    # betas per (alphabet, N)
     betas = {}
     for r in setup['calib']:
         betas.setdefault((r['alpha'], r['N']), {})[(r['gen'], tuple(r['pref']))] = r['beta']
@@ -91,6 +94,7 @@ def main():
         ar.warm()
         blocks[(a, c)] = ar
     AR.clear(); AR.update(blocks)
+    # penalty mu from 200 exact draws per block
     if 'mu' not in setup:
         setup['mu'] = {}
         with mp.get_context('fork').Pool(nproc) as pool:
@@ -103,6 +107,7 @@ def main():
         SETUP.write_text(json.dumps(setup, indent=1))
     for (a, c), ar in AR.items():
         ar.mu = setup['mu'][f'{a}|{c}']['mu']
+    # skip the runs already recorded
     done = set()
     if OUT.exists():
         for l in OUT.read_text().splitlines():
@@ -111,6 +116,7 @@ def main():
     jobs = [(a, c, Nof[c], arm, s) for (a, c) in AR for arm in HB.ARMS for s in range(SEEDS)
             if (a, c, arm, s) not in done]
     print(f'{len(jobs)} runs to do, {nproc} processes', flush=True)
+    # run every (block, arm, seed), appending each record as it arrives
     t0 = time.time(); k = 0
     with mp.get_context('fork').Pool(nproc) as pool, OUT.open('a') as f:
         for r in pool.imap_unordered(job, jobs):

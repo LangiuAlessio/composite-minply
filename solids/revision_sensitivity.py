@@ -1,4 +1,4 @@
-"""W2 and W3 of revision_2026-11/PREREG_REVISION_2026-11-16.md (reviewer R1.5, R1.6, R3.5).
+"""W2 and W3 of revision_2026-11/PREREG_REVISION_2026-11-16.md.
 
 W2: delamination index Q of the six delivered designs and of the two LP laminates (46 and 52 plies) on solid meshes
     (nx, ny) and averaging distances D0; the band is max(1, floor(D0/dy)) rows, as in fe/interlaminar.py.
@@ -18,6 +18,7 @@ from fe import interlaminar as IL
 from fe.reference_cases import _parse_freqs
 from fe.ccx_bin import CCX
 
+# the six delivered laminates plus the two LP-rounded ones
 LAMS = {f'{a}|{c}': h for (a, c), h in DELIVERED.items()}
 _lp = json.loads((HERE / 'screen_lpv.json').read_text())
 LAMS['LP46|S8|c1_axial'] = _lp['S8|c1_axial']['half']
@@ -45,6 +46,7 @@ def w2_job(t):
                             timeout=W2_TIMEOUT, d0s=W2_D0, solver=W2_SOLVER)
     except Exception as exc:
         r = dict(error=f'{type(exc).__name__}: {exc}')
+    # one row per averaging distance, with any error carried along
     dy = IL.LY / ny
     rows = []
     for d0 in W2_D0:
@@ -57,6 +59,7 @@ def w2_job(t):
 
 
 def freq(seq, mesh=None, pert=None):
+    # frequency deck: frequency step in place of buckling, loads removed
     case = dict(axial=0., side=0., torsion=0., threshold=0.)
     d = CS.make_ccx_deck(seq, case, mesh=mesh)
     d = d.replace("*STEP\n*BUCKLE\n2\n", "*STEP\n*FREQUENCY\n6\n")
@@ -69,6 +72,7 @@ def freq(seq, mesh=None, pert=None):
         if not skip:
             out.append(ln)
     deck = "\n".join(out) + "\n"
+    # apply the material or thickness perturbation to the deck
     if pert:
         what, f = pert
         if what == 'rho':
@@ -84,6 +88,7 @@ def freq(seq, mesh=None, pert=None):
                 v[2] = v[1]
             deck = deck.replace(old, ','.join(v))
         assert deck.count('\n') > 10
+    # solve and return the first frequency
     dd = tempfile.mkdtemp()
     try:
         open(dd + '/job.inp', 'w').write(deck)
@@ -111,6 +116,7 @@ def w3_job(t):
 
 
 def main(which, nproc):
+    # output file, and the solves already recorded
     OUTDIR.mkdir(exist_ok=True)
     tag = which + ('_' + W2_SOLVER.split()[0].lower() if which == 'w2' and W2_SOLVER else '')
     out = OUTDIR / f'{tag}_{platform.node()}.jsonl'
@@ -121,6 +127,7 @@ def main(which, nproc):
             if 'error' in r:          # failed solves are redone on resume
                 continue
             done.add(json.dumps([r['lam'], r.get('nx'), r.get('ny'), r.get('D0'), r.get('mesh'), r.get('pert')]))
+    # W2: solid solves, small meshes then big ones
     if which == 'w2':
         done = {tuple(json.loads(k)[:3]) for k in done}
         jobs = [(n, nx, ny) for n in LAMS for nx, ny in W2_MESH if (n, nx, ny) not in done]
@@ -140,6 +147,7 @@ def main(which, nproc):
                             f.write(json.dumps(r) + '\n'); print(json.dumps(r), flush=True)
                         f.flush()
         return
+    # W3: shell meshes and one-at-a-time perturbations
     jobs = [(n, list(m), None) for n in LAMS for m in W3_MESH]
     jobs += [(n, None, [p, f]) for n in LAMS for p in ('E1', 'E2', 'G12', 'rho', 'ply_t') for f in FACT]
     key = lambda t: json.dumps([t[0], None, None, None, t[1], t[2]])

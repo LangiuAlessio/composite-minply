@@ -16,6 +16,7 @@ HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE))
 import closed_form_benchmark as E4
 
+# lamination-parameter invariants of the lamina
 Q11, Q22, Q12, Q66 = E4.Q11, E4.Q22, E4.Q12, E4.Q66
 U1 = (3 * Q11 + 3 * Q22 + 2 * Q12 + 4 * Q66) / 8; U2 = (Q11 - Q22) / 2
 U3 = (Q11 + Q22 - 2 * Q12 - 4 * Q66) / 8; U4 = (Q11 + Q22 + 6 * Q12 - 4 * Q66) / 8
@@ -56,20 +57,24 @@ def bound(C, angles):
     l = r.x[1:]; x1 = sum(li * p[0] for li, p in zip(l, P)); x3 = sum(li * p[1] for li, p in zip(l, P))
     return r.x[0], x1, x3
 
+# canary of the LP form, then the bound for each alphabet
 out = {'canary': {}, 'bounds': []}
 rng = random.Random(0)
 for case, (Nx, Ny) in E4.CASES.items():
     C = mode_coeffs(Nx, Ny)
+    # canary: LP form against the closed form on random half-stacks
     err = 0.0
     for _ in range(2000):
         h = [rng.choice(E4.SIGMA8) for _ in range(E4.M)]
         err = max(err, abs(blf_lp(C, *xi(h)) - E4.blf(h, Nx, Ny)) / E4.blf(h, Nx, Ny))
     out['canary'][case] = err
     assert err < 1e-9, f'canary: LP form differs from E4.blf by {err}'
+    # bound for each alphabet and for the continuous one
     for name, ang in (('S4', E4.SIGMA4), ('S8', E4.SIGMA8),
                       ('continuous', [k / 10 for k in range(-900, 901)])):
         lam, x1, x3 = bound(C, ang)
         out['bounds'].append(dict(case=case, alpha=name, bound=lam, xi1=x1, xi3=x3))
+# compare with the best and median runs of the campaign
 cf = json.loads((HERE / 'cf_runs.json').read_text())['runs']
 for r in out['bounds']:
     if r['alpha'] in ('S4', 'S8'):
@@ -78,6 +83,7 @@ for r in out['bounds']:
         for arm in ('GACO', 'P1ACO', 'GGA', 'P1GA'):
             v = sorted(x['best'] for x in cf if x['alpha'] == r['alpha'] and x['case'] == r['case'] and x['arm'] == arm)
             r['median_' + arm] = v[len(v) // 2] if len(v) % 2 else 0.5 * (v[len(v) // 2 - 1] + v[len(v) // 2])
+# write and print the bounds
 (HERE / 'lp_bound_cf.json').write_text(json.dumps(out, indent=1))
 print('canary max rel err', {k: f'{v:.1e}' for k, v in out['canary'].items()})
 for r in out['bounds']:

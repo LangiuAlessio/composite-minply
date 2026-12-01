@@ -5,6 +5,7 @@ HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE))
 from lang import SIGMA4, SIGMA8, SIGMA12, Spec, Language, count_manufacturing
 out = HERE / 'thick_counts.jsonl'
+# count every alphabet and thickness, building the table where it fits
 for name, a in (('S4', SIGMA4), ('S8', SIGMA8), ('S12', SIGMA12)):
     for N in (20, 48, 100, 200):
         man = count_manufacturing(a, N // 2, True)

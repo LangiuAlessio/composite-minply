@@ -26,23 +26,24 @@ def _eval_pop(pop, case, pool):
 
 # --------------------------------------------------------------- GA (repair-based, load-aware)
 # Population and iteration counts of this module's optimisers, and the FE cost of one
-# (case, optimiser) run. MEASURED by instrumenting the evaluator (2026-08-26): ga and pso
-# evaluate the whole population once per iteration plus the initial one (176 solves), aco
-# evaluates its ants once per iteration (160). The budget used to be charged with
-# constrained_search.EVALS_PER_PLY_STEP (62), which belongs to a different optimiser with a
-# different population: the local cap was therefore charged under a third of the real cost.
+# (case, optimiser) run. MEASURED by instrumenting the evaluator: ga and pso evaluate the whole
+# population once per iteration plus the initial one (176 solves), aco evaluates its ants once
+# per iteration (160). constrained_search.EVALS_PER_PLY_STEP (62) belongs to a different
+# optimiser with a different population and must not be used to charge this budget.
 MH_POP, MH_ITERS = 16, 10
 EVALS_PER_MH_RUN = MH_POP * (MH_ITERS + 1)     # 176; aco costs MH_POP*MH_ITERS = 160
 
 
 def ga(case, n, pool, rng, pop=MH_POP, gens=MH_ITERS):
     seeds = [[0], [0, 90], [45, -45], None]
+    # initial population from the biased generator
     P, t = [], 0
     while len(P) < pop and t < pop * 8:
         s = gen_valid(ALPHA, n, rng, prefer=seeds[len(P) % len(seeds)], pbias=0.5); t += 1
         if s: P.append(s)
     fits = _eval_pop(P, case, pool)
     best = max(zip(fits, P), key=lambda x: x[0])
+    # evolve: keep the elite, breed repaired children by one-point crossover and mutation
     for _ in range(gens):
         rank = [p for _, p in sorted(zip(fits, P), key=lambda x: -x[0])]
         elite = rank[:max(2, pop // 3)]
@@ -99,9 +100,7 @@ def aco(case, n, pool, rng, ants=MH_POP, iters=MH_ITERS, rho=0.15, q=1.0):
 def pso(case, n, pool, rng, swarm=MH_POP, iters=MH_ITERS, w=0.5, c1=0.6, c2=0.6):
     """Discrete PSO: each particle rebuilds its sequence position by position.
 
-    READ THE PER-POSITION UPDATE BELOW BEFORE CHANGING THE PAPER'S DESCRIPTION OF IT (audit
-    2026-07-22, finding B1 -- the manuscript used to describe an algorithm this is not). Two
-    things are easy to get wrong:
+    Read the per-position update below before describing it. Two things are easy to get wrong:
 
     1. The pull toward the personal best passes TWO nested gates, `r < c1` and then
        `rng.random() < c1/(c1+c2+w)`, so its net probability is c1^2/(c1+c2+w) = 0.36/1.7 = 0.212
@@ -114,6 +113,7 @@ def pso(case, n, pool, rng, swarm=MH_POP, iters=MH_ITERS, w=0.5, c1=0.6, c2=0.6)
     it stands because this code produced the published tab:full; do not "clean" it without
     re-running the 540-solve campaign.
     """
+    # initial swarm from the biased generator
     X = []
     t = 0
     while len(X) < swarm and t < swarm * 8:
@@ -134,6 +134,7 @@ def pso(case, n, pool, rng, swarm=MH_POP, iters=MH_ITERS, w=0.5, c1=0.6, c2=0.6)
                 if rng.random() < w * 0.3:                # inertia/exploration mutation
                     child[pos] = rng.choice(ALPHA)
             X[i] = repair(child, ALPHA)
+        # evaluate the swarm and update personal and global bests
         fits = _eval_pop(X, case, pool)
         for i in range(len(X)):
             if fits[i] > pbest_f[i]: pbest[i], pbest_f[i] = list(X[i]), fits[i]
@@ -152,6 +153,7 @@ if __name__ == "__main__":
     except RuntimeError:
         pass
     setup_logging()   # errors-only console + bounded rotating journal
+    # run settings from the environment
     n = int(os.environ.get("NPLY", "40"))
     scale = float(os.environ.get("LOAD_SCALE", str(DEFAULT_LOAD_SCALE)))
     seed = int(os.environ.get("SEED", "1"))
@@ -159,6 +161,7 @@ if __name__ == "__main__":
     log.info("=== GA vs ACO vs PSO | alphabet set2 %s | N=%d ply | load_scale=%s ===", ALPHA, n, scale)
     budget = Budget()   # local cap over the whole head-to-head; lifted by COMPOSITE_TARGET=cluster
     results = {}
+    # run every optimiser on every case within the budget
     with Pool(int(os.environ.get("NPROC", str(os.cpu_count())))) as pool:
         for cname, case in cases.items():
             log.info("[%s] target>%s", cname, CASES[cname]["threshold"])
@@ -180,6 +183,7 @@ if __name__ == "__main__":
             if results[cname]:
                 win = max(results[cname], key=lambda o: results[cname][o]["bf"])
                 log.info("  -> winner: %s (BF=%s)", win, results[cname][win]["bf"])
+    # report the winner per case and write the results
     print("=== best sequence per case (across optimisers) ===")
     for cname in cases:
         if not results.get(cname):

@@ -35,6 +35,7 @@ def flexural_D(seq):
     plies of thickness T stacked from one face to the other. Eqs (2)-(5),(10) of TM-104033."""
     n = len(seq)
     h = n * T
+    # accumulate the lamination integrals ply by ply
     V0 = V1 = V3 = 0.0
     for k, ang in enumerate(seq):
         z0 = -h / 2 + k * T
@@ -44,6 +45,7 @@ def flexural_D(seq):
         V0 += dz3
         V1 += math.cos(2 * r) * dz3
         V3 += math.cos(4 * r) * dz3
+    # flexural stiffnesses from the material invariants
     D11 = U1 * V0 + U2 * V1 + U3 * V3
     D22 = U1 * V0 - U2 * V1 + U3 * V3
     D12 = U4 * V0 - U3 * V3
@@ -56,6 +58,7 @@ def lambda_cr(seq, ny, nx=1.0, a=A_IN, b=B_IN, mmax=4, nmax=4):
     half-wave numbers m,n. Eq (1) of TM-104033. (Max-buckling sweep uses nx=1, ny=ratio.)"""
     D11, D12, D22, D66 = flexural_D(seq)
     Nx, Ny = nx, ny
+    # minimise over the half-wave numbers
     best = math.inf
     for m in range(1, mmax + 1):
         for n in range(1, nmax + 1):
@@ -80,9 +83,11 @@ def _rebalance(h):
     """Make h balanced (#45 == #-45) IN PLACE. If the total ±45 count is odd (balance impossible
     by flipping alone), convert one ±45 ply to 90 first, then equalise the two by flipping the
     surplus. Returns h."""
+    # odd ±45 count: turn one ply to 90
     pm = [i for i, a in enumerate(h) if a in (45, -45)]
     if len(pm) % 2:
         h[pm[0]] = 90
+    # flip the surplus sign until balanced
     p = [i for i, a in enumerate(h) if a == 45]
     m = [i for i, a in enumerate(h) if a == -45]
     while len(p) > len(m):

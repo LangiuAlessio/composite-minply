@@ -34,7 +34,7 @@ import numpy as np
 # ----------------------------------------------------------------------------
 HERE = os.path.dirname(os.path.abspath(__file__))
 OUTDIR = os.path.join(HERE, "_out", "canale")
-from fe.ccx_bin import CCX          # a single default for the ccx binary (audit F12)
+from fe.ccx_bin import CCX          # the single default for the ccx binary
 
 LX = 100.0          # mm, plate length along X (compression direction for buckling)
 LY = 50.0           # mm, plate width along Y
@@ -49,8 +49,8 @@ LAYUP = HALF_STACK + HALF_STACK[::-1]                 # 20 plies, symmetric
 assert len(LAYUP) == N_PLIES
 
 # Orthotropic lamina default (generic T300/epoxy), MPa / tonne-mm-s units.
-# Single source of truth is the cited registry; MAT re-exports the T300 entry so
-# existing `mat=MAT` defaults are unchanged (regression-safe).
+# Single source of truth is the cited registry; MAT re-exports the T300 entry as the
+# `mat=MAT` default.
 # NOT the design-campaign lamina: that one is the `canale2018` entry of the same registry
 # (E1 125100 MPa, ply 0.1 mm), which optimisers/constrained_search.py writes into its decks.
 from fe.materials import MATERIALS, get_material  # noqa: E402,F401
@@ -83,8 +83,7 @@ def build_mesh(nelx: int, nely: int, lx: float = LX, ly: float = LY) -> Mesh:
     node grid of dimension (2*nelx+1) x (2*nely+1) and drop the element-center
     nodes (odd-i, odd-j) which serendipity elements do not use.
 
-    `lx`/`ly` set the plate size (default = module LX/LY, so existing callers are
-    unchanged); pass them to mesh an arbitrary-size plate (Abaqus .inp export).
+    `lx`/`ly` set the plate size (default = module LX/LY); pass them to mesh an arbitrary-size plate (Abaqus .inp export).
     """
     m = Mesh()
     nx = 2 * nelx + 1     # grid points along X (including mid-edge)
@@ -295,11 +294,10 @@ def _corner_node(m: Mesh, x: float, y: float) -> int:
 def run_ccx(jobpath_noext: str) -> str:
     job = os.path.basename(jobpath_noext)
     cwd = os.path.dirname(jobpath_noext)
-    # OMP_NUM_THREADS=1: this was the ONLY call site of the bundle without this guard (7 out of 8
-    # have it). The threaded eigensolve of ccx<2.21 returns wrong factors -- documented in
-    # fe/ccx_runner.py -- and on a host that exports OMP_NUM_THREADS (typical on clusters) all the
-    # numbers of exp9/exp14/exp18 and of evaluate_layup would have been plausible, mesh-converged
-    # and false, without any signal. With ccx 2.21 the non-determinism of threading remains.
+    # OMP_NUM_THREADS=1, as at every ccx call site: the threaded eigensolve of ccx<2.21 returns
+    # wrong factors (see fe/ccx_runner.py), and on a host that exports OMP_NUM_THREADS (typical on
+    # clusters) exp9/exp14/exp18 and evaluate_layup would give plausible, mesh-converged, false
+    # numbers. With ccx 2.21 threading is still non-deterministic.
     proc = subprocess.run([CCX, job], cwd=cwd, capture_output=True, text=True,
                           env={**os.environ, "OMP_NUM_THREADS": "1"})
     log = proc.stdout + "\n" + proc.stderr
@@ -418,16 +416,19 @@ def evaluate_layup(seq, workdir, mat=MAT, a=LX, b=LY, ply_t=PLY_T,
     # Mesh is geometry-only (independent of layup); plate is LX x LY.
     m = build_mesh(NEL_X, NEL_Y)
 
+    # write the frequency and buckling decks
     freq_inp = os.path.join(subdir, "plate_freq.inp")
     buck_inp = os.path.join(subdir, "plate.inp")
     write_freq_deck(m, freq_inp, seq=seq, mat=mat, ply_t=ply_t, n_freq=n_freq)
     write_buckle_deck(m, buck_inp, seq=seq, mat=mat, ply_t=ply_t, n_buck=n_buck)
 
+    # solve both decks and read the eigenvalues
     run_ccx(freq_inp[:-4])
     freqs = parse_frequencies(freq_inp[:-4] + ".dat")
     run_ccx(buck_inp[:-4])
     buck = parse_buckling_factors(buck_inp[:-4] + ".dat")
 
+    # refuse a run that returned too few eigenvalues
     if len(freqs) < 7:
         raise RuntimeError(
             f"evaluate_layup: parsed only {len(freqs)} frequencies (need >=7) "
@@ -437,6 +438,7 @@ def evaluate_layup(seq, workdir, mat=MAT, a=LX, b=LY, ply_t=PLY_T,
             f"evaluate_layup: no buckling factors parsed for seq={seq}; "
             f"see {buck_inp[:-4]}.log")
 
+    # laminate mass and the response summary
     n = len(seq)
     weight_g = mat["rho"] * (a * b * n * ply_t) * 1.0e6  # tonne -> g
     return dict(
@@ -469,6 +471,7 @@ def render_png(m: Mesh, path: str, freqs, buck, weight_g):
     import matplotlib.pyplot as plt
     from matplotlib.collections import LineCollection
 
+    # collect the element outline segments
     segs = []
     for nn in m.elements.values():
         # outline using the 4 corners + midsides in order
@@ -477,6 +480,7 @@ def render_png(m: Mesh, path: str, freqs, buck, weight_g):
         for k in range(len(pts) - 1):
             segs.append([pts[k], pts[k + 1]])
 
+    # draw the mesh with dimensions and the response summary
     fig, ax = plt.subplots(figsize=(10, 6))
     lc = LineCollection(segs, colors="#3367d6", linewidths=0.4)
     ax.add_collection(lc)

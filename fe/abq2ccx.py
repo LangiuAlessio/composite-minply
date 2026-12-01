@@ -1,6 +1,5 @@
-# Ported into this bundle 2026-07-20 from the FE development lab,
-# the FE dev lab from which code/ was extracted. Unchanged. It is the generator behind panel (A)
-# of the pitfalls figure (experiments/exp15_panelA_weakchop.py). stdlib-only (re).
+# Generator behind panel (A) of the pitfalls figure (experiments/exp15_panelA_weakchop.py).
+# stdlib-only (re).
 """Translate the industrial composite-panel Abaqus decks (Composite_*.inp,
 the reference case) into a CalculiX (ccx) runnable deck.
 
@@ -97,12 +96,14 @@ def build_edge_cloads(coords: dict, edge: list, axial: float, side: float,
     and torsion about the X-axis as a tangential force-couple about the edge centroid
     (Fy=-c*dz, Fz=c*dy, c=T/Sum(r^2)) -> pure torque, ~zero net force. Robust: real
     nodal forces ccx transmits, no rigid-body moment dependence."""
+    # edge centroid and polar moment of the loaded nodes
     pts = [(nid, coords[nid]) for nid in edge if nid in coords]
     n = len(pts)
     yc = sum(p[1][1] for p in pts) / n
     zc = sum(p[1][2] for p in pts) / n
     sumr2 = sum((p[1][1] - yc) ** 2 + (p[1][2] - zc) ** 2 for p in pts) or 1.0
     c = torsion / sumr2
+    # per-node forces: even axial and side share plus the torsion couple
     out = ["*CLOAD"]
     for nid, (x, y, z) in pts:
         dy, dz = y - yc, z - zc
@@ -158,6 +159,7 @@ def translate(text: str, step: str, edge_loads: bool = True) -> str:
     DROP_LINE = {"part", "end part", "assembly", "end assembly", "instance",
                  "end instance", "end step", "heading"}
 
+    # walk the Abaqus deck keyword by keyword
     while i < n:
         line = lines[i]
         kw = _kw(line)
@@ -232,7 +234,7 @@ def translate(text: str, step: str, edge_loads: bool = True) -> str:
         i += 1
 
     if not edge_loads:
-        # legacy path: rigid-body coupling + RP loads (torsion moment NOT transmitted)
+        # alternative path: rigid-body coupling + RP loads (torsion moment NOT transmitted)
         out.append("*RIGID BODY, NSET=_PickedSet13, REF NODE=%d" % RP_NEW)
 
     # regenerate the step
@@ -339,6 +341,7 @@ def crop_layers(text: str, k: int) -> str:
             if rng:
                 surv[int(m.group(1))] = (min(rng), max(rng))
 
+    # copy the deck, keeping only the surviving nodes and elements
     out = []
     past_instance = False
     i = 0

@@ -10,8 +10,10 @@ import heuristics_b as HB
 from lang import Spec, Language
 bad = 0
 for alpha, N in (((0, 45, -45, 90), 24), ((0, 30, -30, 45, -45, 60, -60, 90), 20), ((0, 30, -30, 45, -45, 60, -60, 90), 28)):
+    # (1) same total
     L = Language.build(Spec(alpha, N)); T = LT.CTable(alpha, N)
     ok_total = abs(T.total - L.total) < 0.5
+    # (2) completion options along random admissible words
     pa = HB.Arena.__new__(HB.Arena); pa.alpha, pa.N, pa.m, pa.sp, pa.L = list(alpha), N, N // 2, Spec(alpha, N), L
     rng = random.Random(1); mism = 0
     for _ in range(300):
@@ -21,6 +23,7 @@ for alpha, N in (((0, 45, -45, 90), 24), ((0, 30, -30, 45, -45, 60, -60, 90), 20
             if [b for b, _ in po] != [b for b, _ in co]:
                 mism += 1; break
             pc = next(c for b, c in po if b == h[pos]); cc = next(c for b, c in co if b == h[pos])
+    # (3) identical draws from the same rng
     draw_bad = 0
     for pref, beta in ((None, 0.0), ([0], 1.7), ([45, -45], 2.5)):
         wp, wc = HB.Weighted(L, pref, beta), LT.CWeighted.pref(T, pref, beta)

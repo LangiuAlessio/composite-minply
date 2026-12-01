@@ -28,6 +28,7 @@ def curve(r):
             best = max(best, tr[k][1]); k += 1
         y[e - 1] = best
     return y
+# one panel per block: median curve and interquartile band of every arm
 fig, axes = plt.subplots(2, 3, figsize=(5.5, 4.4), sharex=True)
 bad = []
 for i, a in enumerate(('S4', 'S8')):
@@ -37,15 +38,17 @@ for i, a in enumerate(('S4', 'S8')):
             Y = np.array([curve(r) for r in BA.rs(arm, a, c)])
             med = np.median(Y, axis=0)
             med = np.where(np.isfinite(med), med, np.nan)
-            # R1.3 of the revision: interquartile band over the 20 seeds (a run with no admissible laminate yet is -inf)
+            # interquartile band over the 20 seeds (a run with no admissible laminate yet is -inf)
             q1, q3 = np.percentile(Y, 25, axis=0), np.percentile(Y, 75, axis=0)
             q1, q3 = np.where(np.isfinite(q1), q1, np.nan), np.where(np.isfinite(q3), q3, np.nan)
             ax.fill_between(np.arange(1, B + 1), q1, q3, color=COL[arm.split('-')[0]], alpha=0.13 if style(arm)['ls'] == '-' else 0.07, lw=0)
             ax.plot(np.arange(1, B + 1), med, label=BA.NAME[arm], **style(arm))
+            # canary: the curve must end on the table median
             tab = st.median(BA.M4[(a, c, arm)])
             fin = med[-1] if np.isfinite(med[-1]) else -1.0
             if abs(fin - tab) > 1e-9 and not (tab < 0 and not np.isfinite(med[-1])):
                 bad.append(f'{a} {c} {arm}: curve ends at {fin}, table median {tab}')
+        # reference lines and axes
         ax.axhline(4.0, color='0.3', lw=0.8, ls=':')
         ax.axhline(BA.DELIVERED[(a, c)], color='k', lw=0.8, ls='-.')
         sig = r'$\Sigma_4$' if a == 'S4' else r'$\Sigma_8$'
@@ -57,8 +60,10 @@ for i, a in enumerate(('S4', 'S8')):
         ax.yaxis.set_major_locator(MultipleLocator(0.5)); ax.yaxis.set_major_formatter(FormatStrFormatter('%.1f'))
         if i == 1: ax.set_xlabel('FE evaluations', fontsize=8.5)
         if j == 0: ax.set_ylabel('best admissible BLF', fontsize=8.5)
+# refuse to draw if any curve disagrees with the table
 if bad:
     raise SystemExit('CANARY FAILED: ' + '; '.join(bad))
+# shared legend with the two reference lines
 h, l = axes[0, 0].get_legend_handles_labels()
 from matplotlib.lines import Line2D
 h += [Line2D([], [], color='0.3', lw=0.8, ls=':'), Line2D([], [], color='k', lw=0.8, ls='-.')]
@@ -66,6 +71,7 @@ l += ['target BLF = 4', 'delivered design']
 fig.legend(h, l, loc='lower center', ncol=5, fontsize=8, frameon=False, bbox_to_anchor=(0.5, -0.01),
            handlelength=2.6, columnspacing=1.2)
 fig.tight_layout(rect=(0, 0.09, 1, 1))
+# write the figure
 for ext in ('pdf', 'png'):
     fig.savefig(HERE / f'fig_convergence_b.{ext}', dpi=300, bbox_inches='tight')
 print('canary: final medians = table medians for 48 curves; figure written')

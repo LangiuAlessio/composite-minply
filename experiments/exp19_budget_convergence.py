@@ -1,11 +1,9 @@
 #!/usr/bin/env python3
-"""exp19 -- the budget-convergence check at N=48, which the manuscript quoted without an artefact.
+"""exp19 -- the budget-convergence check at N=48.
 
 THE generator of the sentence in Section 3.6 ("A convergence check at N=48 raises the best
 buckling factor ... as the budget grows") and, through it, of "not yet at plateau" in the
-Conclusions. The 2026-07-22 audit found that check had NEITHER script NOR data anywhere in the
-leaf, and that it was the ONLY support for the plateau claim: either it gets generated or the
-claim goes. This generates it.
+Conclusions, for which it is the only support.
 
 What it measures. One guided GA per seed on the pure axial case at N=48, buckling only (the
 same setting as exp16, so the two are comparable by construction), run to 2600 evaluations
@@ -63,6 +61,7 @@ def main() -> None:
     print(f'=== budget convergence, {CASE} N={N_PLIES}, guided GA pop={POP} gens={GENS} '
           f'({POP * (GENS + 1)} evaluations), {N_SEEDS} seeds, {NPROC} workers')
 
+    # run the guided GA once per seed, tracing the incumbent
     runs, t0 = [], time.time()
     for seed in range(1, N_SEEDS + 1):
         trace: list = []
@@ -79,6 +78,7 @@ def main() -> None:
         pretty = '  '.join(f'{b}:{curve[b]:.4f}' for b in REPORT_AT if curve[b] is not None)
         print(f'  seed {seed}: {pretty}   ({time.time() - ts:.0f}s)')
 
+    # best and mean incumbent at each budget, written to JSON
     best = {b: max(r['curve'][str(b)] for r in runs) for b in REPORT_AT}
     mean = {b: statistics.fmean(r['curve'][str(b)] for r in runs) for b in REPORT_AT}
     out = {'case': CASE, 'n_plies': N_PLIES, 'alphabet': ALPHABET,
@@ -93,6 +93,7 @@ def main() -> None:
     with open(DATA, 'w') as f:
         json.dump(out, f, indent=1)
 
+    # print the budget table
     print('\n  budget   best   mean')
     for b in REPORT_AT:
         print(f'  {b:6d}  {best[b]:.4f}  {mean[b]:.4f}')

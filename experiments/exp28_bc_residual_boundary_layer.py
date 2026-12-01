@@ -1,9 +1,8 @@
 """Does the free-surface condition residual diverge, or does it only move?
 
-Born on 2026-08-26, when the exp10 sweep regenerated with the corrected .frd parser tripped
-the module's internal check: `bc_resid` -- the maximum of |tau_xz| on the outer faces, which the
-equilibrium recovery should leave at zero -- GROWS with refinement instead of falling, from
-12.6 to 74.2 MPa. It looked like a degradation of the recovery, i.e. of the method on which
+`bc_resid` -- the maximum of |tau_xz| on the outer faces, which the equilibrium recovery should
+leave at zero -- GROWS with refinement in the exp10 sweep instead of falling, from 12.6 to
+74.2 MPa. Read at face value, that is a degradation of the recovery, i.e. of the method on which
 the whole interlaminar block rests.
 
 It is not. At every mesh the maximum sits in the corner where the clamp meets a free edge, and
@@ -21,12 +20,11 @@ criterion that inherits the boundary-layer sensitivity, because its averaging ba
 free edge by construction. This experiment is the measurement, not the reasoning: re-run it if
 anyone touches the smoothing, the gradients or the through-thickness integration.
 
-⚠️ Trap met while writing the diagnosis, and it holds in general: a first version of this
-probe also smoothed the edge rows (with `np.roll`, hence with periodic wrap-around) whereas
-the module leaves them untouched. With that treatment the residual seemed to converge, and the
-conclusion -- "it is an artefact of the decreasing-window smoothing" -- was WRONG and would have
-ended up in the paper. A probe that does not reproduce the module's number is not measuring the
-module: the first check is that the 3x3-window column gives exactly the bc_resid of exp10.
+Probe fidelity: the module leaves the edge rows unsmoothed, and so must the probe. Smoothing
+them as well (e.g. with `np.roll`, i.e. periodic wrap-around) makes the residual appear to
+converge and suggests a wrong conclusion ("an artefact of the decreasing-window smoothing"). A
+probe that does not reproduce the module's number is not measuring the module: the first check
+is that the 3x3-window column gives exactly the bc_resid of exp10.
 
 Usage:  CCX_BIN=ccx_2.21 PYTHONPATH=$PWD python3 -m experiments.exp28_bc_residual_boundary_layer
 """
@@ -39,7 +37,7 @@ import fe.interlaminar as il
 
 SEQ=[0,45,-45,90]*6; AXIAL,SIDE=10000.0,3000.0
 MESHES=[(10,6),(20,10),(30,16),(40,20)]
-MARGINI_MM=[0.0, 5.0, 10.0, 20.0]
+MARGINS_MM=[0.0, 5.0, 10.0, 20.0]
 
 def solve(nx,ny):
     deck,nx,ny,nz = il.make_solid_deck(SEQ,AXIAL,SIDE,nx,ny)
@@ -56,8 +54,9 @@ def smooth(a):
     c=b.copy(); c[:,1:-1,:]=(b[:,:-2,:]+b[:,1:-1,:]+b[:,2:,:])/3
     return c
 
-rows={m:[] for m in MARGINI_MM}
-print(f"{'mesh':>8} " + " ".join(f"{'|tau| at >'+str(int(m))+'mm':>16}" for m in MARGINI_MM))
+# solve each mesh and record the peak shear beyond each margin
+rows={m:[] for m in MARGINS_MM}
+print(f"{'mesh':>8} " + " ".join(f"{'|tau| at >'+str(int(m))+'mm':>16}" for m in MARGINS_MM))
 for nx,ny in MESHES:
     sig,nx,ny,nz=solve(nx,ny)
     dx,dy,dz = il.LX/nx, il.LY/ny, il.PLY_T
@@ -68,13 +67,14 @@ for nx,ny in MESHES:
         txz[:,:,k]=txz[:,:,k-1]-0.5*(a[:,:,k]+a[:,:,k-1])*dz
     top=np.abs(txz[:,:,nz])
     out=[]
-    for m in MARGINI_MM:
+    for m in MARGINS_MM:
         mi=int(math.ceil(m/dx)); mj=int(math.ceil(m/dy))
         sub=top[mi:top.shape[0]-mi or None, mj:top.shape[1]-mj or None]
         v=float(sub.max()) if sub.size else float('nan')
         rows[m].append(v); out.append(f"{v:16.2f}")
     print(f"{nx:3d}x{ny:<4d} " + " ".join(out))
 print()
-for m in MARGINI_MM:
+# report the mesh scaling at each margin
+for m in MARGINS_MM:
     v=rows[m]
     print(f"margin {int(m):2d} mm: {v[0]:7.2f} -> {v[-1]:7.2f}   scaling ~ h^-{math.log(v[-1]/v[0])/math.log(4):+.2f}")

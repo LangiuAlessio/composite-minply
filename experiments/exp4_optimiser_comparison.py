@@ -47,12 +47,10 @@ def holm(pvals: dict) -> dict:
     Sort ascending, multiply the k-th smallest (0-based) by (m - k), then enforce
     monotonicity by a running maximum, and clip at 1. Returns {label: p_holm}.
 
-    CALLER'S CONTRACT: pass the raw p-values, never rounded ones. Until the 2026-07-22 audit
-    (finding C2) this function was fed the 4-decimal *printed* values, so the GA-ACO comparison
-    on the shear case was corrected as 2 x round(1.731e-4, 4) = 4.0e-4 and the manuscript
-    published 4e-4 instead of the true 3.462e-4. The verdict was unaffected (both are far below
-    0.05), but a published number was wrong at the generator, not at the printer. The result is
-    rounded on the way OUT, and to significant figures.
+    CALLER'S CONTRACT: pass the raw p-values, never rounded ones. Correcting rounded values
+    is wrong at the generator: for GA-ACO on the shear case, 2 x round(1.731e-4, 4) = 4.0e-4
+    instead of the true 3.462e-4. The result is rounded on the way OUT, and to significant
+    figures.
     """
     items = sorted(pvals.items(), key=lambda kv: kv[1])
     m, running, out = len(items), 0.0, {}
@@ -61,7 +59,8 @@ def holm(pvals: dict) -> dict:
         out[label] = sig(min(running, 1.0))
     return out
 SEEDS = list(range(1, 31))
-# Deterministic per-optimiser seed offsets (replaces hash(opt) % 7, which was process-dependent).
+# Deterministic per-optimiser seed offsets. Python randomises string hashing per process
+# (PYTHONHASHSEED), so `hash(opt)` would draw a different seed set on every invocation.
 # The three optimisers deliberately do NOT share a seed: they consume randomness differently, so a
 # common seed would pair nothing anyway; what matters is that the set is fixed across runs.
 OPT_OFFSET = {"GA": 1, "ACO": 3, "PSO": 5}
@@ -95,10 +94,8 @@ def compare(alpha_name, pool):
         vals = {"GA": [], "ACO": [], "PSO": []}
         for seed in SEEDS:
             for opt in ("GA", "ACO", "PSO"):
-                # Seed offset per optimiser: a FIXED table, not hash(opt). Python randomises string
-                # hashing per process (PYTHONHASHSEED), so the previous `hash(opt) % 7` drew a different
-                # seed set on every invocation and NOTHING in this table was regenerable -- the one thing
-                # a "Replication of results" section must guarantee. Found 2026-07-21 in review.
+                # Seed offset per optimiser: a FIXED table, not hash(opt), so the seed set is
+                # the same on every invocation and the table is regenerable.
                 vals[opt].append(round(_run(opt, case, pool,
                                             random.Random(seed * 10 + OPT_OFFSET[opt])), 4))
         out[cname] = summarise(vals)
@@ -119,12 +116,10 @@ def summarise(vals: dict) -> dict:
     # RAW pairwise p-values: Holm is corrected on these, and only the stored copy is rounded.
     pair_raw = {f"{a}-{b}": float(mannwhitneyu(vals[a], vals[b]).pvalue)
                 for a, b in (("GA", "ACO"), ("GA", "PSO"), ("ACO", "PSO"))}
-    # The 30 per-seed values are KEPT (audit debt E7, closed 2026-07-21): the published
-    # records held only mean/std/best, which is why the bimodal C1 distribution could not be
-    # summarised by median/IQR without re-running the whole campaign. Never drop them again.
-    # Stored at 4 decimals, not 3: the manuscript prints these at 2, and a value saved as
-    # 2.495 re-rounds to 2.50 while the mean over the seeds is 2.4947, i.e. 2.49. Same
-    # double-rounding class as the Holm defect above (audit 2026-07-22, C3).
+    # The 30 per-seed values are KEPT, so median/IQR of the bimodal C1 distribution and every
+    # other statistic can be regenerated without re-running the campaign. Stored at 4
+    # decimals, not 3: the manuscript prints these at 2, and a value saved as 2.495 re-rounds
+    # to 2.50 while the mean over the seeds is 2.4947, i.e. 2.49 (double rounding).
     out = {o: {"mean": round(st.mean(vals[o]), 4), "std": round(st.pstdev(vals[o]), 4),
                "best": round(max(vals[o]), 4),
                "median": round(st.median(vals[o]), 4),
@@ -135,10 +130,8 @@ def summarise(vals: dict) -> dict:
                "per_seed": vals[o]} for o in ("GA", "ACO", "PSO")}
     out["KW"] = {"p": sig(p, 6)}
     out["MWU"] = {k: sig(v) for k, v in pair_raw.items()}
-    # Holm-Bonferroni over the three pairwise comparisons of THIS case. The manuscript
-    # quotes Holm-corrected p-values; before 2026-07-20 this script emitted only the raw
-    # Mann-Whitney values and the correction was applied by hand, so the published numbers
-    # (correct, but hand-computed) were not reproducible from the bundle. Audit finding B8.
+    # Holm-Bonferroni over the three pairwise comparisons of THIS case: the manuscript quotes
+    # Holm-corrected p-values, and they are generated here, not by hand.
     out["Holm"] = holm(pair_raw)
     return out
 
@@ -152,11 +145,11 @@ def restat():
 
     No FE solve, no search: the 30 per-seed buckling factors ARE the raw data of this
     experiment, and mean/std/median/IQR, Kruskal-Wallis, Mann-Whitney and Holm are all
-    functions of them. Added for audit finding C2 (2026-07-22), where the Holm correction had
-    been applied to already-rounded p-values and one published number was wrong at the
-    generator: the fix has to be regenerated from the raw data, not patched into the print.
+    functions of them. Every statistic is regenerated from the raw data, never patched into
+    the print.
     """
     path = os.path.abspath(DATA_PATH)
+    # recompute each block's statistics and report any change
     res = json.load(open(path))
     for alpha_name, cases in res.items():
         for cname, blk in cases.items():
@@ -171,11 +164,13 @@ def restat():
                 if changed:
                     print(f"  [{alpha_name}] {cname} {o}: {changed}")
             cases[cname] = new
+    # write the recomputed statistics back
     json.dump(res, open(path, "w"), indent=1)
     print(f"restat: {path} rewritten from its own per-seed records (no FE solve).")
 
 
 def main():
+    # run the comparison for both alphabets on a fork pool
     pool = mp.get_context("fork").Pool(int(os.environ.get("NPROC", str(os.cpu_count()))))
     res = {}
     try:
@@ -185,8 +180,10 @@ def main():
         pool.close()
         pool.join()
 
+    # write the raw results
     json.dump(res, open(os.path.abspath(DATA_PATH), "w"), indent=1)
 
+    # contrast the best factor between the two alphabets
     print("\n=== alphabet contrast (best buckling factor, restricted set1 -> extended set2) ===")
     for cname in CASES_ORDER:
         b1 = max(res["set1"][cname][o]["best"] for o in ("GA", "ACO", "PSO"))

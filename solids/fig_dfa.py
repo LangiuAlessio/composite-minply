@@ -35,7 +35,7 @@ CYCLE = (0, 45, 90, -45)
 DX, DY = 2.7, -2.15                      # horizontal step (run) and vertical step (angle)
 
 # Lanes of the orthogonal routing. Each cross arc has ITS OWN lane: two arcs never
-# share a vertical stretch, which is what made the first version unreadable. The descents are on
+# share a vertical stretch, so every arc can be followed by eye. The descents are on
 # the left, the ascents on the right, and the pair that closes the cycle (0 <-> -45) runs outside
 # all the others.
 LANE_DOWN = {0: -1.15, 1: -1.75, 2: -2.35}      # key: starting row
@@ -74,6 +74,7 @@ def adjacency(S, trans):
 
 
 def emit_tikz(alpha):
+    # automaton and its verified factorisation
     S, idx, trans = build_dfa(alpha)
     check_factorisation(S, idx, trans)
     pairs = adjacency(S, trans)
@@ -82,6 +83,7 @@ def emit_tikz(alpha):
     out = []
     w = out.append
 
+    # TikZ preamble and styles
     w(r"\begin{tikzpicture}[")
     w(r"    >=Latex, node distance=0pt,")
     w(r"    st/.style={circle, draw, minimum size=9.5mm, inner sep=0pt, font=\small},")
@@ -99,6 +101,7 @@ def emit_tikz(alpha):
     w(r"  %% therefore end with run 1. There are four of them, and the caption says so: that is why")
     w(r"  %% there is no entry arrow, which here would just be one more arc on top of")
     w(r"  %% the cross ones.")
+    # one node per state
     for a in CYCLE:
         for r in range(1, MAXRUN + 1):
             x, y = (r - 1) * DX, rows[a] * DY
@@ -107,6 +110,7 @@ def emit_tikz(alpha):
     w("")
     w(r"  %% --- run arcs: same ply repeated, the counter advances. ---")
     w(r"  %% The run stops at 3: the quadruple aaaa is the forbidden factor.")
+    # run arcs
     for a in CYCLE:
         for r in range(1, MAXRUN):
             w(
@@ -117,6 +121,7 @@ def emit_tikz(alpha):
     w(r"  %% --- boxes per angle: the three run lengths of one same angle. ---")
     w(r"  %% Groupable because delta((a,r), b) = (b,1) for EVERY r (verified in")
     w(r"  %% fig_dfa.py::check_factorisation): one arc leaving the box stands for three.")
+    # one box per angle
     for a in CYCLE:
         i = rows[a]
         # No label on the box: the angle is already written inside every state, and
@@ -126,6 +131,7 @@ def emit_tikz(alpha):
     w(r"  %% --- cross arcs: change of angle, the run restarts from 1. ---")
     w(r"  %% The arcs between angles 90 degrees apart (0-90 and 45--45) are missing: they are the forbidden")
     w(r"  %% factors of length 2, i.e. the disorientation rule.")
+    # cross arcs, each on its own lane
     n = len(CYCLE)
     for a, b in pairs:
         ia, ib = rows[a], rows[b]
@@ -175,6 +181,7 @@ STANDALONE = r"""\documentclass[border=6pt]{standalone}
 
 
 def main():
+    # parse arguments
     ap = argparse.ArgumentParser()
     ap.add_argument("--pdf", action="store_true", help="compile the preview with pdflatex")
     args = ap.parse_args()
@@ -182,14 +189,17 @@ def main():
     alpha = (0, 45, -45, 90)                     # RESTRICTED alphabet: 12 states
     tikz, S, pairs = emit_tikz(alpha)
 
+    # write the fragment and the standalone wrapper
     (HERE / "fig_dfa.tex").write_text(tikz + "\n", encoding="utf-8")
     (HERE / "fig_dfa_standalone.tex").write_text(STANDALONE, encoding="utf-8")
 
+    # print a summary
     print(f"states           : {len(S)}  {S}")
     print(f"cross arcs       : {len(pairs)}  {pairs}")
     print(f"run arcs         : {len(alpha) * (MAXRUN - 1)}")
     print("written          : fig_dfa.tex, fig_dfa_standalone.tex")
 
+    # compile the optional preview
     if args.pdf:
         r = subprocess.run(
             ["pdflatex", "-interaction=nonstopmode", "-halt-on-error", "fig_dfa_standalone.tex"],

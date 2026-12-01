@@ -1,12 +1,7 @@
 """exp16_minply_sweep.py -- Buckling factor versus ply count (paper Table `tab:minply`).
 
-THE generator of `tab:minply`. Before this script existed, that table had no identifiable
-source in the bundle: the pre-submission audit (finding B1, 2026-07-20) and the internal
-referee report (M2, 2026-07-20) established that its published N=40 column was assembled from
-heterogeneous artefacts -- C2/C3 matched the *means* of exp4 (2.402/2.025, not its bests
-2.5278/2.2421), while C1 matched the 2-seed sweep of exp3 (4.612) -- under a caption that
-claimed "best of 30 seeds". This script replaces that table with a single, versioned,
-re-runnable artefact whose caption states the budget it actually used.
+THE generator of `tab:minply`: a single, versioned, re-runnable artefact whose caption states
+the budget it uses.
 
 What it sweeps: the buckling constraint ALONE (no strength / displacement / delamination /
 frequency gate), which is what the table is for -- it exposes the buckling floor of each load
@@ -20,8 +15,8 @@ tabulated N.
   target     BLF >= 4 at load scale 1.0
 
 Reported per grid point: best, mean and std over the seeds, plus every per-seed value -- so
-the table can be labelled truthfully whichever statistic it prints, and neither can be
-confused with the other again.
+the table can be labelled truthfully whichever statistic it prints, and the two cannot be
+confused.
 
 Usage (a 32-core machine with ccx 2.21):
     PYTHONPATH=$PWD NPROC=30 SEEDS=5 CCX_BIN=ccx python3 experiments/exp16_minply_sweep.py
@@ -59,11 +54,10 @@ def sweep_point(case_name: str, n: int, pool) -> dict:
         bf, seq = ga_best(case, n, alpha, pool, random.Random(seed), pop=POP, gens=GENS, guided=True)
         per_seed.append({"seed": seed, "buckling": round(bf, 4),
                          "half_stack": (seq[: len(seq) // 2] if seq else None)})
-    # The `> 0` filter silently discarded the seeds that went wrong (the old -1.0 sentinel of
-    # buckling_factor, now replaced by an exception) AND any genuine NEGATIVE first factor,
-    # which is physically possible in the shear cases: two different things, same fate.
-    # The "over 5 seeds" mean of the table could therefore be a mean over fewer seeds without
-    # the table saying so. Now the exclusion is counted and ends up in the JSON.
+    # The `> 0` filter excludes every non-positive first factor -- physically possible in the
+    # shear cases -- from the statistics. A failed solve raises in buckling_factor. The
+    # exclusion is counted and stored in the JSON, so a mean "over 5 seeds" never silently
+    # covers fewer.
     vals = [r["buckling"] for r in per_seed if r["buckling"] > 0]
     n_excluded = len(per_seed) - len(vals)
     if n_excluded:
@@ -92,6 +86,7 @@ def latex_table(results: dict) -> str:
         f"$N$ (plies) & {head} \\\\",
         "\\midrule",
     ]
+    # one row per load case, marking the first ply count that meets the target
     for case in CASE_ORDER:
         rows = results["sweeps"][case]
         first_meet = next((r["n_plies"] for r in rows if r["meets_target"]), None)
@@ -107,12 +102,14 @@ def latex_table(results: dict) -> str:
 
 
 def main() -> None:
+    # resolve the output paths
     here = os.path.dirname(os.path.abspath(__file__))
     data_dir = os.path.abspath(os.path.join(here, "..", "data"))
     os.makedirs(data_dir, exist_ok=True)
     out_path = os.path.join(data_dir, "exp16_minply_sweep.json")
     tex_path = os.path.join(data_dir, "tab_minply_generated.tex")
 
+    # sweep every case on a fork pool, checkpointing after each point
     nproc = int(os.environ.get("NPROC", str(os.cpu_count())))
     pool = mp.get_context("fork").Pool(nproc)
     t_start = time.time()
@@ -139,6 +136,7 @@ def main() -> None:
         pool.close()
         pool.join()
 
+    # write the final JSON and the LaTeX table
     results["total_secs"] = round(time.time() - t_start)
     json.dump(results, open(out_path, "w"), indent=1)
     open(tex_path, "w").write(latex_table(results))

@@ -58,6 +58,7 @@ def parse_frd_static(text: str) -> dict:
     lines = text.splitlines()
     disp, stress = [], []
     i = 0
+    # scan for displacement and stress result blocks
     while i < len(lines):
         u = lines[i].upper()
         if u.lstrip().startswith("-4") and "DISP" in u:

@@ -1,5 +1,5 @@
 // lamtable: the table F of admissible SYMMETRIC laminates (half-stack of L = N/2 plies), cell for cell the
-// construction of paper2_language/exp_2026-09-28/lang.py (Spec + Language.build): DFA state (angle, run <= 3,
+// construction of solids/lang.py (Spec + Language.build): DFA state (angle, run <= 3,
 // disorientation <= 45), principal-direction counts capped at the 10% threshold, +-theta differences, forward
 // pass pruned by need(s) <= plies left, backward pass of completion counts, last cell with run 1 (mirror).
 // Counts are kept as double (for drawing) and modulo the prime 2^61-1 (to compare exactly with python).

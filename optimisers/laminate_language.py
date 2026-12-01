@@ -16,7 +16,7 @@ regular but are constraints on the PARIKH VECTOR (how many plies of each angle),
 What this buys the optimiser: the number of compliant laminates for a given ply count is
 COUNTABLE without generating any of them, and one can be drawn UNIFORMLY at random in O(m)
 with no rejection -- against the ~2000 build-and-reject attempts per compliant laminate that
-`gen_guided` needs (measured 2026-08-06: 99.8 ms vs 0.09 ms per laminate at N=44).
+`gen_guided` needs (measured: 99.8 ms vs 0.09 ms per laminate at N=44).
 
 This module is deliberately SELF-CONTAINED (it does not import constrained_search) so that
 constrained_search can import from it without a cycle; `adiff` lives here and is imported
@@ -133,6 +133,7 @@ def count_free(alpha, n, with_mirror=True):
     """
     m = n // 2
     S, idx, trans = build_dfa(alpha)
+    # one-ply prefixes, then extend by the automaton transitions
     v = [0] * len(S)
     for a in alpha:
         v[idx[(a, 1)]] = 1
@@ -143,6 +144,7 @@ def count_free(alpha, n, with_mirror=True):
                 for (j, _b) in trans[i]:
                     w[j] += x
         v = w
+    # total over every state, or over the accepting ones (final run of length 1)
     if not with_mirror:
         return sum(v)
     return sum(v[idx[(a, 1)]] for a in alpha)
@@ -152,6 +154,7 @@ def count_free_by_k(alpha, n):
     """Composition (plies at 0 deg in the half-stack) over the manufacturing-only language."""
     m = n // 2
     S, idx, trans = build_dfa(alpha)
+    # level-1 cells, split by the number of 0-degree plies
     dp = [[0] * (m + 1) for _ in S]
     for a in alpha:
         dp[idx[(a, 1)]][1 if a == 0 else 0] = 1
@@ -171,6 +174,7 @@ def count_free_by_k(alpha, n):
                         if row[k]:
                             tgt[k] += row[k]
         dp = nxt
+    # accepting states, merged over the count of 0-degree plies
     out = {}
     for a in alpha:
         for k, w in enumerate(dp[idx[(a, 1)]]):
@@ -189,6 +193,7 @@ def count_guided(alpha, n, report_sizes=False, keep_levels=False):
     S, idx, trans = build_dfa(alpha)
     ne, nd = len(L.exact), len(L.diff)
 
+    # level 1: one cell per first ply, with its counters
     cur = {}
     for a in alpha:
         ex = [0] * ne
@@ -201,6 +206,7 @@ def count_guided(alpha, n, report_sizes=False, keep_levels=False):
         key = (idx[(a, 1)], tuple(ex), tuple(df))
         cur[key] = cur.get(key, 0) + 1
 
+    # extend level by level, pruning cells that can no longer close the constraints
     sizes = [len(cur)]
     levels = [cur] if keep_levels else None
     for step in range(m - 1):
@@ -228,6 +234,7 @@ def count_guided(alpha, n, report_sizes=False, keep_levels=False):
         if keep_levels:
             levels.append(cur)
 
+    # accepting cells, tallied by the number of 0-degree plies
     by_k = {}
     total = 0
     i0 = L.ei.get(0)
@@ -263,6 +270,7 @@ def _prepare(alpha, n):
     depend on the RNG. One entry costs the whole levelled DP (188 694 cells at most, on
     the extended set at N=44), so the cache holds one per (alphabet, N) actually used.
     """
+    # return the cached DP if present
     key = (tuple(alpha), n)
     got = _PREPARED.get(key)
     if got is not None:
@@ -271,6 +279,7 @@ def _prepare(alpha, n):
     if total == 0:
         raise ValueError(f'no compliant laminate at N={n} for alphabet {alpha}')
     levels, L, (S, idx, trans) = st['levels'], st['layout'], st['dfa']
+    # predecessor lists, and the accepting cells of the last level
     preds = [[] for _ in S]
     for i, tl in enumerate(trans):
         for (j, _b) in tl:
@@ -302,12 +311,14 @@ def sample_compliant_half(alpha, n, rng):
     P = _prepare(alpha, n)
     L, S, levels, preds, finals, total = (P['L'], P['S'], P['levels'], P['preds'],
                                           P['finals'], P['total'])
+    # pick an accepting cell with probability proportional to its count
     r = rng.randrange(total)
     for key, w in finals:
         if r < w:
             break
         r -= w
     (si, ex, df) = key
+    # walk back level by level, choosing each predecessor by its prefix count
     seq = [S[si][0]]
     for j in range(L.m - 1, 0, -1):
         b = S[si][0]
@@ -346,8 +357,8 @@ if __name__ == '__main__':                # python3 -m optimisers.laminate_langu
     from optimisers.constrained_search import manufacturing_ok, guidelines_ok, gen_guided
 
     # The setup cost is reported SEPARATELY from the per-draw cost, and the break-even is
-    # spelled out. Folding the DP build into the per-draw average (as a first version of
-    # this check did) makes a 0.066 ms draw look like 2.0 ms, and hides the fact that on the
+    # spelled out. Folding the DP build into the per-draw average would make a 0.066 ms draw
+    # look like 2.0 ms, and hides the fact that on the
     # extended set the whole advantage depends on how many laminates you draw per ply count.
     rng = random.Random(20260806)
     ok = True
@@ -356,9 +367,11 @@ if __name__ == '__main__':                # python3 -m optimisers.laminate_langu
     for name, alpha in (('restricted', [0, 45, -45, 90]),
                         ('extended', [0, 30, -30, 45, -45, 60, -60, 90])):
         for n in (40, 44, 48):
+            # DP build time
             t0 = time.time()
             total = _prepare(alpha, n)['total']          # levelled DP: the one-off cost
             t_dp = time.time() - t0
+            # draw and validate with the live rule checkers
             t0 = time.time()
             bad = 0
             for _ in range(2000):
@@ -367,6 +380,7 @@ if __name__ == '__main__':                # python3 -m optimisers.laminate_langu
                 if not (manufacturing_ok(full) and guidelines_ok(full, alpha)):
                     bad += 1
             t_s = (time.time() - t0) / 2000
+            # rejection generator for comparison
             t0 = time.time()
             got = sum(1 for _ in range(200) if gen_guided(alpha, n, rng))
             t_g = (time.time() - t0) / 200

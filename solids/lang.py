@@ -1,10 +1,10 @@
-"""Generalised language of admissible stacking sequences (companion arXiv:2610.23146, research version of 2026-09-28).
+"""Generalised language of admissible stacking sequences (companion arXiv:2610.23146).
 
 One construction, four uses: COUNT the admissible sequences, SAMPLE them uniformly by a forward
 walk, decide whether a PREFIX can still be completed (the oracle a branch-and-bound lacks), and
 serve as the pseudocode of the paper.
 
-Generalises `optimisers/laminate_language.py` (the code of this bundle, v1.0.2, NOT touched):
+Generalises `optimisers/laminate_language.py` (which it leaves unchanged):
   - any alphabet of ply angles (Sigma4, Sigma8, Sigma12 = {0,+-15,...,+-75,90});
   - symmetric laminates (half-stack of N/2 plies ending with a run of one: Lemma mirror) OR
     non-symmetric ones (the whole N-ply word, no end condition);
@@ -48,6 +48,7 @@ def build_dfa(alpha, maxrun=3, maxdelta=45):
     S = [(a, r) for a in alpha for r in range(1, maxrun + 1)]
     idx = {s: i for i, s in enumerate(S)}
     trans = [[] for _ in S]
+    # allowed transitions: misorientation limit and run cap
     for (a, r) in S:
         for b in alpha:
             if adiff(a, b) > maxdelta:
@@ -132,11 +133,13 @@ class Spec:
     def need(self, s):
         tot = 0
         paired45 = set()
+        # plies to balance each pair and lift it to the threshold
         for t in self.pairs:
             tot += self._true_pair(s, t)
             if t in self.ci:
                 paired45.add(t)
                 paired45.add(-t)
+        # plies to lift the unpaired principal directions
         for a, i in self.ci.items():
             if a in paired45:
                 continue
@@ -164,6 +167,7 @@ class Language:
     def build(cls, spec: Spec):
         S, idx, trans = build_dfa(spec.alpha, spec.maxrun, spec.maxdelta)
         L = spec.L
+        # forward: first level of cells
         lev = {}
         for a in spec.alpha:
             s = spec.step(spec.zero(), a)
@@ -172,6 +176,7 @@ class Language:
             c = (idx[(a, 1)], s)
             lev[c] = lev.get(c, 0) + 1
         g = [lev]
+        # forward: reachable, unpruned cells of each level
         for j in range(1, L):
             rem = L - j - 1
             nxt = {}
@@ -222,6 +227,7 @@ class Language:
         sp = self.spec
         if not prefix:
             return self.total > 0
+        # walk the prefix through the cells
         cell = None
         for j, b in enumerate(prefix):
             if j == 0:
@@ -239,6 +245,7 @@ class Language:
         sp = self.spec
         if self.total == 0:
             return None
+        # first cell, proportional to its completions
         r = rng.randrange(self.total)
         cell = None
         for c, w in self.f[0].items():
@@ -247,6 +254,7 @@ class Language:
                 break
             r -= w
         word = [self.S[cell[0]][0]]
+        # each next ply, proportional to its completions
         for j in range(1, sp.L):
             q, s = cell
             fn = self.f[j]
@@ -273,14 +281,17 @@ class Language:
 
 # --- independent predicate (for brute force; shares nothing with the DP) -----------------
 def admissible_full(full, alpha, N, balanced=True, tenpct=True, maxrun=3, maxdelta=45, frac=0.1):
+    # misorientation between adjacent plies
     for i in range(len(full) - 1):
         if adiff(full[i], full[i + 1]) > maxdelta:
             return False
+    # run length
     run = 1
     for i in range(1, len(full)):
         run = run + 1 if full[i] == full[i - 1] else 1
         if run > maxrun:
             return False
+    # balance and 10% rule
     cnt = {a: 0 for a in alpha}
     for x in full:
         cnt[x] += 1
@@ -301,6 +312,7 @@ def count_manufacturing(alpha, L, symmetric_end=False, maxrun=3, maxdelta=45):
     v = [0] * len(S)
     for a in alpha:
         v[idx[(a, 1)]] = 1
+    # propagate word counts through the automaton
     for _ in range(L - 1):
         w = [0] * len(S)
         for i, x in enumerate(v):
@@ -317,10 +329,12 @@ def spectral(alpha, maxrun=3, maxdelta=45):
     """Perron eigenvalue, entropy per ply (nat), |lambda2|/lambda1 of the automaton."""
     import numpy as np
     S, idx, trans = build_dfa(alpha, maxrun, maxdelta)
+    # adjacency matrix of the automaton
     A = np.zeros((len(S), len(S)))
     for i, tl in enumerate(trans):
         for (j, _b) in tl:
             A[i, j] += 1
+    # leading eigenvalues
     ev = sorted(np.linalg.eigvals(A), key=lambda z: -abs(z))
     l1 = abs(ev[0])
     l2 = abs(ev[1])

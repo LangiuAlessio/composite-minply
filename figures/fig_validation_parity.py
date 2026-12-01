@@ -29,10 +29,8 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 from _style import (AMBER, AXIS, BLUE, GREEN, GRID, INK, MDPI_LINEWIDTH_IN, MUTED,
                     REF as RIVAL, SECOND, SURFACE, style)
 
-# ⚠️ The paths are computed from the BUNDLE, not from two levels up. `parents[2]` only worked
-# inside the monorepo, where this repo is called `code/` and sits inside the paper folder: in a
-# clone of composite-minply it pointed to the directory ABOVE the clone, and the three figure scripts
-# all failed -- i.e. `reproduce.sh` exited with an error for every reader.
+# Paths are computed from the BUNDLE root (parents[1]), so the script works both in a clone of
+# composite-minply and inside the paper's working tree, where the bundle sits as `code/`.
 BUNDLE = Path(__file__).resolve().parents[1]
 # The figure is written next to the paper if we are in the monorepo, inside the clone otherwise.
 _LEAF = BUNDLE.parent
@@ -63,9 +61,8 @@ MATCHED = [('B1_0_10s', 'N26_A1_0_10s'), ('C1_90_10s', 'N26_B1_90_10s'),
 
 # tab:experimental of the manuscript: measured, this evaluator, source's own [lb, lb, lb / N]
 TABLE8 = {
-    # A1 evaluator was 1936 until 2026-07-20; the FE gives 1937.48 lb, and the +3.5% printed
-    # beside it is 1937.48/1872, not 1936/1872 (which would be +3.4%). Audit finding B9: the
-    # old canary's +-1 lb tolerance is exactly what let this through.
+    # A1: the FE gives 1937.48 lb, and the +3.5% printed beside it is 1937.48/1872 (1936/1872
+    # would be +3.4%). The canary is exact to the printed digit; a +-1 lb tolerance would miss this.
     'A1_aluminium': (1872, 1937, 1773), 'B1_0_10s': (9256, 9172, 9272),
     'C1_90_10s': (2292, 2456, 2473), 'D1_0_90_5s': (6950, 6493, 6544),
     'E1_pm30_6s': (10105, 9487, 9898), 'F1_pm45_6s': (9651, 9945, 10962),
@@ -93,9 +90,8 @@ def load():
 
 
 # The percentages the table prints beside each load, (evaluator, source's own), in per cent.
-# The loads alone are NOT enough to guard the table: a reader reads the percentages, and before
-# 2026-07-20 nothing checked them (audit finding B9). They are recomputed here from the loads
-# and compared against what is printed.
+# The loads alone are NOT enough to guard the table: a reader reads the percentages. They are
+# recomputed here from the loads and compared against what is printed.
 TABLE8_PCT = {
     'A1_aluminium': (+3.5, -5.3), 'B1_0_10s': (-0.9, +0.2), 'C1_90_10s': (+7.1, +7.9),
     'D1_0_90_5s': (-6.6, -5.8), 'E1_pm30_6s': (-6.1, -2.0), 'F1_pm45_6s': (+3.0, +13.6),
@@ -113,10 +109,11 @@ def canary(rows):
     """Refuse to plot a figure that does not reproduce the table it illustrates.
 
     Guards three things, not one: the loads, the percentages printed beside them, and the
-    means in the last two rows. The load check is EXACT to the printed digit -- the old
-    `abs(round(got) - want) > 1` tolerance let a 1937-vs-1936 discrepancy through, which is
+    means in the last two rows. The load check is EXACT to the printed digit: a
+    `abs(round(got) - want) > 1` tolerance would let a 1937-vs-1936 discrepancy through, which is
     precisely the kind of drift a canary exists to catch.
     """
+    # loads and percentages row by row against the table
     bad = []
     for r in rows:
         unit = 1.0 if r['src'] == 'wysmulski' else LB   # NASA reports in lbf
@@ -134,6 +131,7 @@ def canary(rows):
                 bad.append(f"{r['key']:>15s} {name:>13s}: figure {got:+7.2f}% "
                            f"!= table {want:+.1f}%")
 
+    # means over all rows and over the distinct-model rows
     mean_ours = sum(abs(r['dev']) for r in rows) / len(rows)
     mean_rival = sum(abs(r['dev_rival']) for r in rows) / len(rows)
     ten = [r for r in rows if r['key'] not in SHARED_MODEL_KEYS]
@@ -171,6 +169,7 @@ def repeatability(rows):
 
 
 def main():
+    # load the rows and gate on the canaries
     rows = load()
     mean_ours, mean_rival = canary(rows)
     lo, hi = repeatability(rows)          # 5.0%, 10.1%
@@ -178,7 +177,7 @@ def main():
     style()
     # 5.5 in is \linewidth of the MDPI class. The figure must LEAVE this script at exactly that
     # width: a tight bbox that comes out wider is scaled down by LaTeX, and the type shrinks with
-    # it (the first cut of this figure printed its 7.5 pt labels at 5.7 pt). A constrained layout
+    # it (7.5 pt labels would print at 5.7 pt). A constrained layout
     # fits every artist inside the 5.5 in canvas instead of growing the canvas around them, so a
     # point here is a point on paper. The width is the scarce resource, so the two panels share
     # ONE legend along the top instead of carrying one each.
@@ -193,11 +192,13 @@ def main():
     span = [140.0, 60000.0]
     ax.plot(span, span, color=AXIS, lw=0.8, zorder=1)
 
+    # one marker series per source
     for key, name, colour, marker in SOURCES:
         pts = [r for r in rows if r['src'] == key]
         ax.plot([r['p_exp'] for r in pts], [r['p_fe'] for r in pts], marker,
                 ms=5.6, color=colour, mec=SURFACE, mew=0.9, ls='none', zorder=3, label=name)
 
+    # axes, labels and annotation of panel (a)
     ax.set(xscale='log', yscale='log', xlim=span, ylim=span)
     ax.set_xlabel('Measured buckling load [N]')
     ax.set_ylabel('Predicted buckling load [N]', labelpad=1)
@@ -220,6 +221,7 @@ def main():
             x += 1.0
         x += 1.3                                   # air between the three sources
 
+    # repeatability bands and the zero line
     lim = [-0.75, x - 1.15]
     for band, alpha in ((hi, 0.55), (lo, 0.75)):
         bx.fill_between(lim, -band, band, color=GRID, alpha=alpha, lw=0, zorder=0)
@@ -228,6 +230,7 @@ def main():
         for sign in (-1, 1):
             bx.plot(lim, [sign * band] * 2, color=AXIS, lw=0.5, zorder=1)
 
+    # pair connectors, then the source's own and our deviations
     for xi, r in xs:
         bx.plot([xi, xi], [r['dev'], r['dev_rival']], color=AXIS, lw=0.7, zorder=2)
     for xi, r in xs:
@@ -236,6 +239,7 @@ def main():
         for xi, r in [(xi, r) for xi, r in xs if r['src'] == key]:
             bx.plot(xi, r['dev'], marker, ms=5.6, color=colour, mec=SURFACE, mew=0.9, zorder=4)
 
+    # axes and ticks of panel (b)
     bx.set(xlim=lim, ylim=(-16.0, 18.5))
     bx.set_xticks([t for t, _ in ticks])
     bx.set_xticklabels([l for _, l in ticks], fontsize=6.4)
@@ -265,6 +269,7 @@ def main():
     fig.legend(handles=handles, loc='outside upper center', ncol=2,
                frameon=False, handletextpad=0.4, columnspacing=2.2, labelspacing=0.3)
 
+    # write the PDF and the PNG
     fig.savefig(OUT)                      # no tight bbox: the canvas IS the printed width
     fig.savefig(OUT.with_suffix('.png'), dpi=300)
     print(f'wrote {OUT.name} and .png')

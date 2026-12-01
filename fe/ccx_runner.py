@@ -1,7 +1,7 @@
 """Run an arbitrary CalculiX .inp deck and parse its results into one schema.
 
-Phase 1: ccx solver only; modal + buckling parsing (reuses plate_model parsers).
-Static-displacement / von-Mises (.frd) and the Abaqus backend are Phase 2."""
+ccx solver only. Parses modal and buckling eigenvalues from the .dat (plate_model parsers) and
+static displacement / von Mises from the .frd. There is no Abaqus backend."""
 from __future__ import annotations
 import math
 import os
@@ -33,6 +33,7 @@ def mesh_from_deck(deck_text: str) -> dict:
             raw_elems.append((cur_type, elem_buf))
             elem_buf = None
 
+    # read nodes and element connectivity from the deck
     for line in deck_text.splitlines():
         if _NODE_RE.match(line):
             _flush_elem(); mode = "node"; continue
@@ -60,6 +61,7 @@ def mesh_from_deck(deck_text: str) -> dict:
             if line.rstrip().endswith(","):
                 continue  # trailing comma => more connectivity on next line
             _flush_elem()
+    # renumber nodes to vertex order and remap the connectivity
     if not nodes_by_id:
         raise ValueError("not a recognisable mesh: no *NODE cards found")
     index = {nid: i for i, nid in enumerate(nodes_by_id)}
@@ -72,15 +74,14 @@ def mesh_from_deck(deck_text: str) -> dict:
 
 def parse_results(artifacts: dict, solver: str = "ccx", returncode: int | None = None,
                   expect_modes: int | None = None) -> dict:
-    """Normalise solver output into the schema. Phase 1: ccx .dat (modal+buckling).
+    """Normalise ccx output (.dat modal/buckling, .frd static) into the schema.
 
-    `converged` used to be `bool(modal or buckling or static["disp"])`, i.e. a heuristic ON THE PARSE and
-    not on the solver: a partial .dat (process killed halfway through writing) with 3 modes out of 10
-    gave `converged: True`, and the `returncode` was returned but never consulted. Now, if the
-    caller passes them, `converged` also requires `returncode == 0` and the expected number of
-    eigenvalues; if it does not pass them the heuristic remains, and the `converged_basis` field says which
-    of the two was used, instead of leaving it to be inferred.
+    Without `returncode`/expected mode count, `converged` is a heuristic on the parse
+    (`bool(modal or buckling or static["disp"])`), which a partial .dat would pass. When the caller
+    passes them, `converged` also requires `returncode == 0` and the expected number of eigenvalues.
+    The `converged_basis` field records which of the two rules was applied.
     """
+    # modal and buckling eigenvalues from the .dat
     dat = artifacts.get("dat")
     modal, buckling = [], []
     if dat and os.path.exists(dat):
@@ -90,12 +91,14 @@ def parse_results(artifacts: dict, solver: str = "ccx", returncode: int | None =
                  for i, f in enumerate(freqs) if math.isfinite(f) and f > 0]
         buckling = [{"mode": i + 1, "factor": x}
                     for i, x in enumerate(bucks) if math.isfinite(x)]
+    # static displacement and stress from the .frd
     static = {"disp": [], "von_mises": []}
     frd = artifacts.get("frd")
     if frd and os.path.exists(frd):
         from fe.frd_parse import parse_frd_static
         with open(frd) as f:
             static = parse_frd_static(f.read())
+    # convergence from the parse, tightened by return code and mode count when given
     converged = bool(modal or buckling or static["disp"])
     basis = "parse-heuristic"
     if returncode is not None:

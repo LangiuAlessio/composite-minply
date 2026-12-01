@@ -38,6 +38,7 @@ def screen(h, case):
 
 def rerun(t):
     a, case, arm, seed, want = t
+    # calibrated arena of the block, with an objective that remembers the best admissible laminate
     setup = json.loads((HERE / 'b_setup.json').read_text())
     alpha = SIGMA4 if a == 'S4' else SIGMA8
     N = NOF[case]
@@ -50,24 +51,29 @@ def rerun(t):
             seen['v'], seen['h'] = v, list(h)
         return v
     ar.obj = obj; ar.warm()
+    # replay the run on the same seed and budget
     s = HB.run(ar, arm, seed, 688)
     return dict(alpha=a, case=case, arm=arm, seed=seed, best=s['best'], reproduced=abs(s['best'] - want) < 1e-6, half=seen['h'])
 
 if __name__ == '__main__':
+    # the run that set each block's best
     R = [json.loads(l) for l in (HERE / 'b_runs.jsonl').read_text().splitlines()]
     T = []
     for a in ('S4', 'S8'):
         for case in NOF:
             r = max((r for r in R if r['alpha'] == a and r['case'] == case), key=lambda r: r['best'])
             T.append((a, case, r['arm'], r['seed'], r['best']))
+    # replay them, then screen the found and the delivered laminates
     with mp.get_context('fork').Pool(len(T)) as pool:
         found = pool.map(rerun, T)
     with mp.get_context('fork').Pool(12) as pool:
         scr = pool.starmap(screen, [(f['half'], f['case']) for f in found] + [(DELIVERED[(f['alpha'], f['case'])], f['case']) for f in found])
+    # attach both screens to each block and report
     out = []
     for k, f in enumerate(found):
         f['screen'], f['delivered'] = scr[k], dict(half=DELIVERED[(f['alpha'], f['case'])], screen=scr[len(found) + k])
         out.append(f); print(json.dumps({x: f[x] for x in ('alpha', 'case', 'arm', 'seed', 'best', 'reproduced')}),
                             'found:', {k2: f['screen'].get(k2) for k2 in ('buckling', 'f1_Hz', 'Q', 'feasible')}, f['screen']['scale_invariant']['verdict'],
                             '| delivered:', {k2: f['delivered']['screen'].get(k2) for k2 in ('buckling', 'f1_Hz', 'Q', 'feasible')}, f['delivered']['screen']['scale_invariant']['verdict'], flush=True)
+    # write the results
     (HERE / 'recover_b.json').write_text(json.dumps(out, indent=1))

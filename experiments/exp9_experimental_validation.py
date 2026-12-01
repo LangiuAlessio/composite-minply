@@ -1,9 +1,10 @@
 #!/usr/bin/env python3
 """exp9 -- validate the FE evaluator against PUBLISHED EXPERIMENTAL buckling tests.
 
-Every validation in the paper so far is numerical: CalculiX against Abaqus (exp1), against
+The other validations in the paper are numerical: CalculiX against Abaqus (exp1), against
 the Haftka--Walsh integer-programming optima (exp6), against an exhaustive enumeration
-(exp7). A referee can accept all of that and still ask the question the Solids editor asked:
+(exp7). They leave one question open: does the model agree with a plate that was actually
+built and crushed?
 does the model agree with a plate that was actually built and crushed?
 
 This experiment answers it in the only way a computational paper can without a laboratory:
@@ -138,14 +139,12 @@ BENCHMARKS: list[Benchmark] = [
 # the author's own analytical predictions (Table 8, lb) -- a second yardstick: our FE and his
 # in-house buckling code solve the same idealised problem, so they should agree with EACH
 # OTHER more closely than either agrees with the test.
-# VERIFIED against the primary source on 2026-08-26: NASA TP-3007, Table 8 "Analytic Buckling Loads,
-# Critical End-Shortenings, and Nominal Thicknesses for Plates Without Cutouts", page 17 of the
-# public NTRS scan (19900016761). All seven coincide, and the nominal thicknesses of the same
-# table coincide with those used here as well. The audit of 2026-07-20 gave them as NOT
-# verified and "plausibly digitised from a figure": that was wrong. Beware if anyone
-# re-checks: the OCR of the 1990 scan writes "9 272" with a thousands space and a
-# measured load as "579O", with a capital O in place of the zero -- a text search
-# for the digits finds nothing and looks like an absence.
+# Checked against the primary source: NASA TP-3007, Table 8 "Analytic Buckling Loads, Critical
+# End-Shortenings, and Nominal Thicknesses for Plates Without Cutouts", page 17 of the public
+# NTRS scan (19900016761). All seven coincide, as do the nominal thicknesses of the same table.
+# When re-checking: the OCR of the 1990 scan writes "9 272" with a thousands space and a
+# measured load as "579O", with a capital O for the zero -- a text search for the digits finds
+# nothing and looks like an absence.
 ANALYTIC_LB = {'A1_aluminium': 1773, 'B1_0_10s': 9272, 'C1_90_10s': 2473, 'D1_0_90_5s': 6544,
                'E1_pm30_6s': 9898, 'F1_pm45_6s': 10962, 'G1_pm60_6s': 5944}
 
@@ -156,8 +155,7 @@ ANALYTIC_LB = {'A1_aluminium': 1773, 'B1_0_10s': 9272, 'C1_90_10s': 2473, 'D1_0_
 # by fixtures during testing, and the sides were simply supported by restraints", p. 9) and
 # THREE OF THE SAME LAMINATES as TP-3007 -- but a DIFFERENT test campaign, four years earlier.
 #
-# This is the most valuable thing the literature search turned up, and not for the reason one
-# would expect. The two campaigns disagree with each other:
+# This source matters because the two campaigns disagree with each other:
 #
 #     [0_10]s      TP-3007: 9256 lb      TP-2528: 8406 lb      -> 9.2 % apart
 #     [90_10]s     TP-3007: 2292 lb      TP-2528: 2183 lb      -> 4.8 % apart
@@ -252,6 +250,7 @@ def _boundary(bc: str) -> list[str]:
 def _compression(m, total: float) -> list[str]:
     """Uniform edge traction on x=a, lumped to the quadratic edge nodes with the
     consistent 1/6-4/6-1/6 weights so the resultant is exactly `total` newtons."""
+    # consistent 1/6-4/6-1/6 weights on each three-node edge segment
     edge = sorted(set(m.edge_x1), key=lambda nid: m.nodes[nid][1])
     ys = [m.nodes[nid][1] for nid in edge]
     w = {nid: 0.0 for nid in edge}
@@ -266,9 +265,11 @@ def _compression(m, total: float) -> list[str]:
 
 
 def buckle_deck(bm: Benchmark, nelx: int, nely: int, ref: float = REF_LOAD) -> str:
+    # shell model and support conditions
     m = build_mesh(nelx, nely, lx=bm.a, ly=bm.b)
     L = _common_model(m, seq=bm.layup, mat=bm.mat, ply_t=bm.ply_t)
     L += _boundary(bm.bc)
+    # buckling step with rigid-body restraints and the edge load
     n_origin = _corner_node(m, 0.0, 0.0)
     n_yend = _corner_node(m, 0.0, bm.b)
     L += ['*STEP, PERTURBATION', '*BUCKLE', '4',
@@ -289,7 +290,7 @@ def p_critical(bm: Benchmark, nelx: int, nely: int) -> float:
     with no warning of any kind. Mesh refinement does not catch this: the wrong answer is
     perfectly converged.
 
-    MEASURED IN-BUNDLE, 2026-07-25: experiments/exp18_reference_load_screen.py sweeps the
+    MEASURED IN-BUNDLE: experiments/exp18_reference_load_screen.py sweeps the
     reference load on the three Wysmulski strips and writes data/exp18_reference_load_screen.json.
     Sane scales (a quarter, a half and once the critical load) return the same critical load to
     the digit; at twice the critical load the reported value jumps by a factor of 2.079 / 2.023 /
@@ -297,31 +298,25 @@ def p_critical(bm: Benchmark, nelx: int, nely: int) -> float:
     2.0457 for a clamped-clamped column. The reported factors there are 1.040 / 1.011 / 1.009 --
     all ABOVE unity, which is why the obvious sanity check does not fire.
 
-    This docstring used to carry a five-row table measured "on an isotropic strip whose exact
-    Euler load is 530.1 N", reporting 1123 N against a sane-scale 549 N, i.e. +112%. That case
-    was not reproducible: no strip in this bundle has that Euler load, and no geometry or
-    thickness was recorded with it. The 2026-07-22 audit flagged the number as living in a
-    docstring and nowhere else; the 2026-07-25 session replaced it with the measurement above
-    and corrected the manuscript, where the same "+112%" had been quoted in the abstract. Note
-    that 1123/549 = 2.0455 was itself the SOLVER error and matched the mode ratio: the +112%
-    was that error plus the discretisation gap between 549 N and the 530.1 N closed form, and
-    the text was calling both of them "the correct one".
+    The factor ~2.04 is the error of the SOLVER alone (sane-scale FE as reference). Measured
+    against a closed-form Euler load it would also carry the FE discretisation gap, so exp18
+    reports the two ratios separately.
 
     So the rule is: keep the reference load below the critical one. The manuscript's own
     campaign runs at BLF ~ 4 and is therefore in the safe region -- but by luck, not by
-    design, and that is exactly the kind of silent FE failure mode the verification-layer section is about.
-    The screen is now explicit: pick the reference load from the expected magnitude, and
-    assert afterwards that the factor came out above 1.
+    design, and that is exactly the kind of silent FE failure mode the verification-layer
+    section is about. The screen is explicit: pick the reference load from the expected
+    magnitude, and assert afterwards that the factor came out above 1.
     """
+    # job directory and a reference load that keeps the factor near 10
     os.makedirs(OUTDIR, exist_ok=True)
     ref = bm.p_exp / 10.0 if bm.p_exp else REF_LOAD    # target a factor of ~10, safely > 1
     job = os.path.join(OUTDIR, f'{bm.key}_{nelx}x{nely}')
     # The jobs persist in _out/ and run_ccx does not check the returncode: if ccx fails BEFORE
-    # writing (missing binary, broken deck, licence), the .dat of the previous run -- perhaps of
-    # another material or another boundary condition -- used to be parsed as fresh. The
-    # existing defences (factor<1 -> RuntimeError, missing .dat -> FileNotFoundError) do not
-    # cover it. The old outputs are therefore deleted BEFORE the launch, and it is checked that the
-    # .dat was rewritten after the .inp.
+    # writing (missing binary, broken deck, licence), the .dat of a previous run -- perhaps of
+    # another material or boundary condition -- would be parsed as fresh. The other defences
+    # (factor<1 -> RuntimeError, missing .dat -> FileNotFoundError) do not cover it, so the old
+    # outputs are deleted BEFORE the launch, and the .dat is checked to be newer than the .inp.
     for ext in ('.dat', '.frd', '.sta', '.cvg'):
         if os.path.exists(job + ext):
             os.remove(job + ext)
@@ -370,12 +365,14 @@ def d_matrix(layup: list, mat: dict, ply_t: float):
     import numpy as np
     n = len(layup)
     h = n * ply_t
+    # ply interfaces and reduced stiffness
     z = [-h / 2 + k * ply_t for k in range(n + 1)]
     nu21 = mat['nu12'] * mat['E2'] / mat['E1']
     den = 1 - mat['nu12'] * nu21
     Q = np.array([[mat['E1'] / den, mat['nu12'] * mat['E2'] / den, 0],
                   [mat['nu12'] * mat['E2'] / den, mat['E2'] / den, 0],
                   [0, 0, mat['G12']]])
+    # sum the transformed stiffness of each ply
     D = np.zeros((3, 3))
     for k, ang in enumerate(layup):
         c, s = np.cos(np.deg2rad(ang)), np.sin(np.deg2rad(ang))
@@ -431,8 +428,7 @@ def canary_strip() -> float:
     plate the transverse curvature is suppressed and EI = D11*b; for a strip with FREE sides
     the transverse moment vanishes instead, and the effective stiffness is EI = b / d11, with
     d11 taken from the INVERSE of the D matrix. The two differ by 4.5% on this laminate, and
-    using the wide-plate value makes a correct FE look 3.6% wrong -- which is exactly what it
-    did here before the formula was fixed.
+    using the wide-plate value makes a correct FE look 3.6% wrong.
     """
     import numpy as np
     mat = as4_3502()
@@ -457,21 +453,21 @@ def run_set(title: str, bms: list, rival: dict, rival_name: str, mesh=(50, 50),
             rival_unit: float = LB) -> list:
     """Run one source and compare with the experiment and with that source's own prediction.
 
-    rival_unit converts the rival's numbers to newtons: the NASA tables are in pounds, the
-    modern paper is already in newtons. Guessing this from the magnitude (as a first version
-    of this code did) silently divides one of the two comparisons by 4.45."""
+    modern paper is already in newtons. Guessing this from the magnitude would silently divide
+    one of the two comparisons by 4.45."""
     print(f'\n########## {title}\n')
     out = []
+    # FE prediction and deviations for each benchmark
     for bm in bms:
         p_fe = p_critical(bm, *mesh)
         d_exp = (p_fe - bm.p_exp) / bm.p_exp * 100
         r = rival.get(bm.key)
         r_N = r * rival_unit if r else None
-        d_riv = (p_fe - r_N) / r_N * 100 if r_N else float('nan')
+        d_rival = (p_fe - r_N) / r_N * 100 if r_N else float('nan')
         print(f'  {bm.key:16s} measured {bm.p_exp:9.1f} N | our FE {p_fe:9.1f} N '
-              f'-> {d_exp:+6.1f}%   ({rival_name}: {d_riv:+.1f}%)')
+              f'-> {d_exp:+6.1f}%   ({rival_name}: {d_rival:+.1f}%)')
         out.append(dict(key=bm.key, source=bm.source, p_exp_N=bm.p_exp, p_fe_N=p_fe,
-                        dev_vs_experiment_pct=d_exp, dev_vs_rival_pct=d_riv))
+                        dev_vs_experiment_pct=d_exp, dev_vs_rival_pct=d_rival))
     d = [abs(r['dev_vs_experiment_pct']) for r in out]
     print(f'\n  --> vs experiment: mean |dev| {sum(d) / len(d):.1f}%, worst {max(d):.1f}%')
     return out
@@ -481,6 +477,7 @@ def main_all() -> None:
     """The full validation: three independent sources, two support regimes, two canaries."""
     c1, c2 = canary(), canary_strip()
 
+    # FE against each of the three experimental sources
     a = run_set('SOURCE 1 -- NASA TP-3007 (1990): 7 plates, clamped ends / simply supported sides',
                 BENCHMARKS, ANALYTIC_LB, 'their analysis')
     b = run_set('SOURCE 2 -- NASA TP-2528 (1986): same lab, same plates, EARLIER campaign',
@@ -499,12 +496,14 @@ def main_all() -> None:
     print(f'\n  Two real experiments on the same nominal plates disagree by '
           f'{min(spread):.1f}-{max(spread):.1f}%.')
 
+    # overall deviation across all sources
     allr = a + b + c
     d = [abs(r['dev_vs_experiment_pct']) for r in allr]
     print(f'\n########## OVERALL: {len(allr)} measured plates, 3 sources, 2 support regimes')
     print(f'  our FE vs experiment: mean |dev| {sum(d) / len(d):.1f}%, worst {max(d):.1f}%')
     print(f'  canaries: closed form {c1:+.2f}%, Euler strip {c2:+.2f}%')
 
+    # write the results to JSON
     os.makedirs(OUTDIR, exist_ok=True)
     with open(os.path.join(OUTDIR, 'exp9_all_sources.json'), 'w') as f:
         json.dump(dict(canary_plate_pct=c1, canary_strip_pct=c2, tp3007=a, tp2528=b,
@@ -515,6 +514,7 @@ def main_all() -> None:
 def main() -> None:
     if not BENCHMARKS:
         raise SystemExit('BENCHMARKS is empty: enter the verified experimental cases first.')
+    # closed-form canary, then each benchmark with mesh convergence
     dev_canary = canary()
     results = []
     print()
@@ -532,6 +532,7 @@ def main() -> None:
                                'ply_t': bm.t_meas / len(bm.layup)})
             p_fe_meas = p_critical(bm2, 50, 50)
 
+        # deviations from the experiment and from the source's own analysis
         p_ana = ANALYTIC_LB[bm.key] * LB
         d_exp = (p_fe - bm.p_exp) / bm.p_exp * 100
         d_exp_m = (p_fe_meas - bm.p_exp) / bm.p_exp * 100
@@ -549,6 +550,7 @@ def main() -> None:
                             dev_vs_analysis_pct=d_ana,
                             convergence=[dict(nelx=r[0], nely=r[1], p_N=r[2]) for r in rows]))
 
+    # mean and worst deviations over all benchmarks
     d = [abs(r['dev_vs_experiment_pct']) for r in results]
     a = [abs(r['dev_vs_analysis_pct']) for r in results]
     # how well the SOURCE's own analysis does against its own experiment: the yardstick that

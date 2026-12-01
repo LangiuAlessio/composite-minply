@@ -35,6 +35,7 @@ def job(args):
 
 
 def setup(nproc):
+    # table, then beta calibration and the load scale per case from 200 exact draws
     RB.AR[(A, N)] = HB.Arena(SIGMA4, N, None, 0.0)
     keys = [(A, N, gen, pref) for gen, seeds in (('dga', HB.DGA_SEEDS), ('ga', HB.GA_SEEDS), ('pso', HB.PSO_SEEDS))
             for pref in seeds if pref]
@@ -53,6 +54,7 @@ def setup(nproc):
 
 
 def run(K, k, nproc):
+    # arenas per case at the scaled loads, sharing one table
     st = json.loads(SETUP.read_text())
     install_cases(st['scale'])
     betas = {(r['gen'], tuple(r['pref'])): r['beta'] for r in st['calib']}
@@ -61,6 +63,7 @@ def run(K, k, nproc):
         ar = HB.Arena.__new__(HB.Arena); ar.__dict__.update(base.__dict__)
         ar.obj, ar.betas, ar._w, ar.mu = RB.make_obj(c + '_t'), betas, {}, st['mu'][c]['mu']
         ar.warm(); AR[c] = ar
+    # this node's slice, minus the runs already recorded
     jobs = [(c, arm, s) for c in CASES for arm in HB.ARMS for s in range(SEEDS)][k::K]
     out = HERE / f"d_runs{'_dry' if DRY else ''}_{platform.node()}.jsonl"
     done = set()
@@ -71,6 +74,7 @@ def run(K, k, nproc):
     if os.environ.get('REV') == '1':            # walk the slice from the end (a second node on the same slice)
         jobs = jobs[::-1]
     print(f'{platform.node()}: {len(jobs)} runs (slice {k}/{K}), {nproc} processes', flush=True)
+    # run the slice, appending each record as it arrives
     t0 = time.time(); n = 0
     with mp.get_context('fork').Pool(nproc) as pool, out.open('a') as f:
         for r in pool.imap_unordered(job, jobs):

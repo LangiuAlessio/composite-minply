@@ -1,8 +1,8 @@
-"""Buckling-evaluator diagnostic (CORRECTED conclusion).
+"""Buckling-evaluator diagnostic: the non-monotonic first eigenvalue is real.
 
-An earlier note claimed buckling_factor() suffered a spurious mode-switching BUG
-(a low first eigenvalue appearing at higher ply counts). That claim was WRONG.
-Two controls disprove it:
+The first buckling eigenvalue of buckling_factor() can drop at higher ply counts (a low first
+eigenvalue for a longer repeating layup). Two controls show that this is physics, not a
+mode-switching bug:
 
 1. MESH CONVERGENCE: the low mode is mesh-converged (e.g. quasi-iso N=32 m1=0.693
    identical at 20x10 / 30x15 / 40x20 / 60x30). A numerical/spurious mode would
@@ -12,17 +12,16 @@ Two controls disprove it:
    3.18@24, 0.55@28, 0.81@32, 1.13@36, ... ), so it is not a B-coupling/symmetry
    issue either.
 
-The correct explanation: the buckling factor of a FIXED repeating layup is
-genuinely non-monotonic in ply count, because the bending stiffness D depends on
-the z-position of each ply (z^3 weighting), so a [sublaminate]_n laminate's D (and
-hence its governing buckling mode) does not scale monotonically with n. Taking the
-LOWEST eigenvalue is the correct definition of the governing buckling load; the
-evaluator is correct. The optimiser MAXIMISES this factor at each ply count, so its
-per-N result should be monotonic in n GIVEN ENOUGH BUDGET; the non-monotonicity in
-the optimised campaign (records.jsonl) is optimiser budget-starvation, not an
-evaluator fault.
+Explanation: the buckling factor of a FIXED repeating layup is genuinely non-monotonic in ply
+count, because the bending stiffness D depends on the z-position of each ply (z^3 weighting),
+so a [sublaminate]_n laminate's D (and hence its governing buckling mode) does not scale
+monotonically with n. Taking the LOWEST eigenvalue is the correct definition of the governing
+buckling load; the evaluator is correct. The optimiser MAXIMISES this factor at each ply
+count, so its per-N result should be monotonic in n GIVEN ENOUGH BUDGET; the
+non-monotonicity in the optimised campaign (records.jsonl) is optimiser budget-starvation,
+not an evaluator fault.
 
-Real, open issues (from the robustness audit), NOT evaluator bugs:
+Open issues, not evaluator bugs:
   - the campaign runs guided=False (non-symmetric, only disorientation+contiguity);
     standard practice enforces symmetry/balance/10% (guided=True);
   - the optimiser is not budget-converged, so per-N optimised results are noisy.
@@ -41,6 +40,7 @@ CASE = CASES["c1_axial"]
 
 def spectrum(seq, nmodes=6):
     deck = make_ccx_deck(seq, CASE).replace("*BUCKLE\n2", "*BUCKLE\n%d" % nmodes)
+    # solve in a scratch directory and read the first eigenvalues
     d = tempfile.mkdtemp()
     try:
         open(d + "/job.inp", "w").write(deck)

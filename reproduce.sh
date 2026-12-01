@@ -20,8 +20,8 @@ export PYTHONPATH="$HERE"
 export CCX_BIN="${CCX_BIN:-ccx}"
 export NPROC="${NPROC:-$( (command -v nproc >/dev/null && nproc) || sysctl -n hw.ncpu)}"
 
-# `ccx -v` exits non-zero and prints a blank first line, so with `set -o pipefail` the naive
-# version probe reported "NOT FOUND" for a solver that was there. Swallow the status, grep the banner.
+# `ccx -v` exits non-zero and prints a blank first line, so with `set -o pipefail` a naive
+# version probe reports "NOT FOUND" for a solver that is there. Swallow the status, grep the banner.
 ccx_version() { { "$CCX_BIN" -v 2>&1 || true; } | grep -i -m1 -E 'version' || echo "ccx NOT FOUND"; }
 
 FAILED=()
@@ -37,7 +37,7 @@ run() {   # run <module> <what it reproduces>
   local t0 t1 rc
   t0=$(date +%s)
   set +e
-  # ⚠️ NOT in quotes: a step may carry its own arguments (exp9 needs `--all`, without which it
+  # NOT in quotes: a step may carry its own arguments (exp9 needs `--all`, without which it
   # does not write exp9_all_sources.json and the figure that reads it fails). Quoted,
   # `-m` would receive "module --all" as the single module name.
   # shellcheck disable=SC2086
@@ -60,6 +60,7 @@ run() {   # run <module> <what it reproduces>
 # string, not an associative array: macOS still ships bash 3.2, where `declare -A` is a syntax error.
 NEEDS_DECK="experiments.exp15_panelA_weakchop"
 
+# minutes-long steps: module|what it reproduces
 QUICK=(
   "experiments.exp1_abaqus_validation|tab:validation, buckling rows"
   "experiments.exp2_crossply_baseline|60-ply cross-ply anchor (VALIDATION.md)"
@@ -76,6 +77,7 @@ QUICK=(
   "figures.fig_pitfalls|fig:neg"
 )
 
+# hours-long steps: the optimisation campaigns
 FULL=(
   "experiments.exp3_minply_sequences|tab:feasible, tab:explicitseq + tab:axialsweep"
   "experiments.exp3b_c1_freq_constrained|the C1 48-ply design under the frequency constraint"
@@ -86,9 +88,11 @@ FULL=(
 
 main() {
   local mode="${1:-quick}"
+  # report the environment
   echo "solver : $(ccx_version)   [the paper used CalculiX 2.21]"
   echo "cores  : $NPROC"
   echo "mode   : $mode"
+  # pick the steps for the mode
   local -a queue=()
   case "$mode" in
     quick) queue=("${QUICK[@]}") ;;
@@ -96,10 +100,12 @@ main() {
     all)   queue=("${QUICK[@]}" "${FULL[@]}") ;;
     *) echo "usage: $0 [quick|full|all]" >&2; exit 2 ;;
   esac
+  # run each step
   for entry in "${queue[@]}"; do
     run "${entry%%|*}" "${entry##*|}"
   done
   echo ""
+  # summarise skipped and failed steps
   if [ ${#SKIPPED[@]} -gt 0 ]; then
     echo "SKIPPED (missing non-redistributable input): ${SKIPPED[*]}"
   fi

@@ -1,18 +1,18 @@
-"""Revision campaign for the Solids paper (reviewers R1.2, R1.3, R1.4, R3.6): campaigns B, D and E re-run with the
-verification layer INSIDE the search loop, and with the best laminates of every run recorded.
+"""Campaigns B, D and E with the verification layer INSIDE the search loop, and with the best laminates of every
+run recorded.
 
-PREREG: revision_2026-11/PREREG_REVISION_2026-11-16.md. Nothing else changes with respect to run_b/run_d/run_e:
+PREREG: revision_2026-11/PREREG_REVISION_2026-11-16.md. Everything else is as in run_b/run_d/run_e:
 same arms, seeds, budget (688 evaluations), set-up files (b/d/e_setup.json, read, never rewritten), generators.
 
-The only change is the objective. Every evaluation solves the buckling deck at the nominal load and at twice it
+Only the objective differs. Every evaluation solves the buckling deck at the nominal load and at twice it
 and applies fe/verification.check_scale_invariant (BLF x |F| constant within 1 %). When the two disagree the value
-is the lower product (amendment A1 of the PREREG; the first version gave -1.0, which punished correct values whose
-CHECK solve had skipped the lowest mode). A spurious eigenvalue can no longer steer the search; the cost is two
+is the lower product (amendment A1 of the PREREG; a fixed penalty of -1.0 would punish correct values whose
+CHECK solve skips the lowest mode). A spurious eigenvalue cannot steer the search; the cost is two
 solves per evaluation.
 
 Recorded per run, besides the fields of run_b: `top` = the 10 best distinct ADMISSIBLE laminates (half-stacks) with
 their verified factor; `rejected` = evaluations where the invariant failed; `corrected` = those where the nominal value was the higher
-one (the original campaign would have used a spurious value); first 20 logged (index, factor at 1x, factor at 2x).
+one (run_b/run_d/run_e would use a spurious value); first 20 logged (index, factor at 1x, factor at 2x).
 
     runs on node k of K:   CCX_BIN=... nice -n 19 python run_revision.py run B|D|E K k NPROC
     gate (B only):         CCX_BIN=... nice -n 19 python run_revision.py gate NPROC FILE...
@@ -54,12 +54,12 @@ class Verified:
         self.n, self.rej, self.corr, self.rej_log, self.top, self.seen = 0, 0, 0, [], [], set()
 
     def __call__(self, h):
-        # Amendment A1 (16/11, PREREG): when the two solves disagree, the value is the LOWER of the two products
+        # Amendment A1 of the PREREG: when the two solves disagree, the value is the LOWER of the two products
         # BLF x |F| (normalised to the nominal load), not -1. An eigen-solver can skip the lowest mode and return a
-        # higher one, never return one below it: diagnosed on the 9.97 laminate (products 10.09/10.04/9.97 at
-        # 0.25/0.5/1, drifting, against 4.43267 exact at 2 and 4) and on a false alarm of the -1 rule (0.97822
-        # exact at 0.25/0.5/1, 8.67606 at 2 and 4). `rej` counts disagreements; `corr` those where the nominal
-        # value was the higher one, i.e. the original campaign would have used a spurious value.
+        # higher one, never return one below it: e.g. the 9.97 laminate (products 10.09/10.04/9.97 at 0.25/0.5/1,
+        # drifting, against 4.43267 exact at 2 and 4), and a laminate with 0.97822 exact at 0.25/0.5/1 and 8.67606
+        # at 2 and 4, which a -1 rule would reject. `rej` counts disagreements; `corr` those where the nominal
+        # value was the higher one, i.e. run_b/run_d/run_e would use a spurious value.
         self.n += 1
         v1 = bf(h, self.case)
         if v1 <= 0:
@@ -75,6 +75,7 @@ class Verified:
                 self.rej_log.append((self.n, round(v1, 6), round(v2, 6)))
             if p2 > 0:
                 v1 = min(v1, p2)
+        # keep the best distinct admissible laminates
         key = tuple(h)
         if key not in self.seen and not HB.E4.violations(list(h) + list(h)[::-1], h, self.sp):
             self.seen.add(key)
@@ -91,6 +92,7 @@ def job(args):
     case = c if camp == 'B' else c + '_t'
     ver = Verified(case, ar.sp)
     ar.obj = ver
+    # run, then collect the top list best first
     t0 = time.time()
     s = HB.run(ar, arm, seed, BUDGET)
     top = [dict(bf=round(v, 6), half=list(k)) for v, k in sorted(ver.top, reverse=True)]
@@ -156,6 +158,7 @@ def job_flat(t):
 
 
 def run(camp, K, k, nproc):
+    # this node's slice, minus the runs already recorded
     jobs = build(camp)[k::K]
     OUTDIR.mkdir(exist_ok=True)
     out = OUTDIR / f"rev_{camp}{'_dry' if DRY else ''}_{platform.node()}.jsonl"
@@ -167,6 +170,7 @@ def run(camp, K, k, nproc):
     if os.environ.get('REV') == '1':
         jobs = jobs[::-1]
     print(f'{platform.node()}: campaign {camp}, {len(jobs)} runs (slice {k}/{K}), {nproc} processes', flush=True)
+    # run the slice, appending each record as it arrives
     t0 = time.time(); n = 0
     with mp.get_context('fork').Pool(nproc) as pool, out.open('a') as f:
         for r in pool.imap_unordered(job_flat, jobs):
@@ -188,6 +192,7 @@ def gate_one(t):
 def gate(nproc, files):
     """Campaign B only: every laminate in the `top` list of every run through the gate of the delivered designs
     (exp3b full_screen: shell stresses and displacement, f1 > 600 Hz, Q < 1) plus the scale invariant."""
+    # distinct laminates of every top list of campaign B
     todo = {}
     for fn in files:
         for l in Path(fn).read_text().splitlines():
@@ -196,6 +201,7 @@ def gate(nproc, files):
                 continue
             for t in r['top']:
                 todo[(r['case'], tuple(t['half']))] = None
+    # skip the laminates already screened
     out = OUTDIR / f"rev_gate_{platform.node()}.jsonl"
     done = set()
     if out.exists():
@@ -204,6 +210,7 @@ def gate(nproc, files):
     keys = [(c, list(h)) for (c, h) in todo if (c, h) not in done]
     print(f'gate: {len(keys)} laminates, {nproc} processes', flush=True)
     os.environ.setdefault('EXP3_ALLOW_DELAM_FAILURE', '1')
+    # screen them, appending each verdict as it arrives
     t0 = time.time(); n = 0
     with mp.get_context('fork').Pool(nproc) as pool, out.open('a') as f:
         for case, half, row in pool.imap_unordered(gate_one, keys):

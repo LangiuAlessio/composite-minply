@@ -1,15 +1,15 @@
-"""The reference case's EXACT reviewed problem ("v1" scheme) — minimum-ply stacking search.
+"""The reference case's exact problem ("v1" scheme) — minimum-ply stacking search.
 
-This is NON-DESTRUCTIVE: it imports the validated FE machinery from constrained_search /
-interlaminar and applies the reference case's exact problem definition (which DIFFERS from the
-"v2" scheme currently hard-coded in constrained_search.CASES). In particular:
+It imports the validated FE machinery from constrained_search / interlaminar and applies the
+reference case's exact problem definition (which DIFFERS from the "v2" scheme hard-coded in
+constrained_search.CASES). In particular:
 
   * Three DISTINCT buckling targets (not a common BLF>=4):
         C1 pure axial          axial=-1000, side=0,    torsion=0       -> BLF >= 12
         C2 axial+shear         axial=-1000, side=5000, torsion=0       -> BLF >=  8
         C3 axial+shear+torsion axial=-1000, side=5000, torsion=300000  -> BLF >=  5
-  * Torsion IS retained (the v2 code dropped it as "inert"; the validation anchor below
-    PROVES it is NOT inert in this model: C3 != C2, matching the reference case's 3.70 -> 2.47 drop).
+  * Torsion IS retained (the v2 scheme drops it as "inert"; the validation anchor below
+    shows it is NOT inert in this model: C3 != C2, matching the reference case's 3.70 -> 2.47 drop).
   * Static case S1 for strength: axial=20000, side=5000, torsion=0.
   * Constraints: sigma_x<700, sigma_y<700, peel sigma_zz<10 (averaged), tip disp<1.1,
     first natural frequency>600 Hz, plus manufacturing rules (<=45 deg disorientation,
@@ -54,6 +54,7 @@ def make_freq_deck(seq, nfreq=6):
     case = dict(axial=0., side=0., torsion=0., threshold=0.)
     d = R.make_ccx_deck(seq, case)
     d = d.replace("*STEP\n*BUCKLE\n2\n", f"*STEP\n*FREQUENCY\n{nfreq}\n")
+    # drop the load block so that only the modal step remains
     out, skip = [], False
     for ln in d.splitlines():
         if ln.strip() == "*CLOAD":
@@ -99,13 +100,11 @@ _ALLOW_FREQ_SENTINEL = os.environ.get("CCX_ALLOW_FAILURE_SENTINEL", "0") == "1"
 def first_freq(seq):
     """First natural frequency, in Hz.
 
-    ⚠️ Until 26/08/2026 this function returned -1.0 on ANY failure, and -1.0 is a
-    number in Hz: consumers compared it with FREQ_MIN and concluded "frequency constraint
-    violated". That is, "never ran" and "ran and does not pass" were the same value.
-    `reference_cases.search` carried on with the ascending sweep, exp17 would have recorded
-    `f1_Hz: -1.0` as a measured frequency in the JSON that feeds the caption of tab:feasible,
-    and exp3b/exp2 likewise. Now a failure raises; the sentinel remains only behind an opt-in.
+    A failed modal solve raises: a sentinel such as -1.0 is a number in Hz, which consumers
+    would compare with FREQ_MIN and read as "frequency constraint violated", and which exp17 would
+    record as a measured frequency. The sentinel is available only behind an opt-in.
     """
+    # solve the modal deck in a scratch directory
     d = tempfile.mkdtemp()
     try:
         open(d + "/job.inp", "w").write(make_freq_deck(seq))
@@ -174,13 +173,9 @@ def validation_anchor(pool):
     """60-ply cross-ply [0/90]_15s on the shell for C1/C2/C3 with the reference case's exact loads.
     Reference: 15.22 / 3.70 / 2.47. The verdict on torsion hinges on C3 != C2.
 
-    2026-07-22 -- the sequence was [0,90]*30, which is ANTIsymmetric, while
-    exp2_crossply_baseline.py and the manuscript use the SYMMETRIC [0/90]_15s. Two different
-    laminates were being compared against the same Abaqus reference. Measured side by side:
-    [0/90]_15s gives f1 = 627.97 Hz (0.2% from Abaqus' 627), [0,90]*30 gives 614.68 Hz (1.9%).
-    That also closes the open question in VALIDATION.md: the 614.7 recorded there as "does NOT
-    reproduce" was never a solver-version drift, it was this other cross-ply. Aligned to the
-    symmetric stack so the bundle has ONE definition of the anchor.
+    The stack is the SYMMETRIC [0/90]_15s, the same as exp2_crossply_baseline.py and the paper:
+    f1 = 627.97 Hz (0.2% from Abaqus' 627). The antisymmetric [0,90]*30 is a different laminate
+    (f1 = 614.68 Hz, 1.9%) and must not be compared against this reference.
     """
     half = [0, 90] * 15
     seq = half + half[::-1]                     # [0/90]_15s, 60 plies, mid-plane symmetric
@@ -213,6 +208,7 @@ def main():
         print(f"  torsion works (C3 < C2)? {anchor['torsion_works']}  "
               f"(C2={anchor['computed']['C2']}, C3={anchor['computed']['C3']})")
 
+        # minimum-ply search for each alphabet and load case
         results = []
         for alpha_name in ("set1", "set2"):
             for case_name in ("C1", "C2", "C3"):
@@ -225,6 +221,7 @@ def main():
                 np_ = r["n_plies"]
                 print(f"[{case_name} x {alpha_name}] {fe}  n_plies={np_}  ({r['seconds']}s)")
 
+    # write the anchor and the sequences to JSON
     payload = {"anchor": anchor, "results": results,
                "constraints": dict(disp_max=DISP_MAX, sigma_max=SIGMA_MAX,
                                    peel_max=PEEL_MAX, freq_min=FREQ_MIN, max_plies=MAX_PLIES),

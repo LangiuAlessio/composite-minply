@@ -12,6 +12,7 @@ def job(a):
     x, case = a
     return blf(x, S8, CS.CASES[case]) if case != 'f1' else f1(x, S8) ** 2
 if __name__ == '__main__':
+    # draw pairs of admissible laminates and their chord points
     L = Language.build(Spec(tuple(S8), 48)); rng = random.Random(11)
     jobs, meta = [], []
     for case in ('c1_axial', 'c2_side', 'c3_combo', 'f1'):
@@ -21,11 +22,14 @@ if __name__ == '__main__':
             for t in (0.0, 0.5, 1.0):
                 jobs.append(((1 - t) * x1 + t * x2, case))
             meta.append(case)
+    # solve in parallel
     with Pool(8) as p:
         v = p.map(job, jobs)
+    # compare the midpoint with the chord
     out = []
     for i, case in enumerate(meta):
         a, mid, b = v[3 * i:3 * i + 3]
         out.append(dict(case=case, ends=[a, b], mid=mid, excess=(mid - (a + b) / 2) / ((a + b) / 2)))
         print(f'{case:9s} ends {a:8.4f} {b:8.4f}  mid {mid:8.4f}  excess over chord {100*out[-1]["excess"]:+6.2f}%')
+    # write the result
     json.dump(out, open(HERE / 'concavity_check.json', 'w'), indent=1)

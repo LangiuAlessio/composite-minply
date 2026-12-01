@@ -16,11 +16,11 @@ import logging.handlers
 from fe.materials import get_material
 from multiprocessing import Pool
 
-from fe.ccx_bin import CCX          # a single default for the ccx binary (audit F12)
+from fe.ccx_bin import CCX          # the single default for the ccx binary
 
-# --- logging policy (2026-06-06) -------------------------------------------------
-# An abandoned `python3 -u constrained_search.py` once dumped ~4 GB of per-candidate
-# progress to its captured stdout over 13 h. Policy: progress goes to a SIZE-BOUNDED
+# --- logging policy -------------------------------------------------------------
+# Per-candidate progress of a long run can reach gigabytes on a captured stdout.
+# Policy: progress goes to a SIZE-BOUNDED
 # rotating journal (cannot grow without limit); the console (the captured task
 # .output) gets ERROR and above only -- the verbose rest is effectively /dev/null.
 log = logging.getLogger("constrained_search")
@@ -41,6 +41,7 @@ def setup_logging(log_dir=None, max_mb=None, backups=None,
     Set MINPLY_LOG_MAX_MB=0 to send the verbose journal to /dev/null entirely.
     """
     _here = os.path.dirname(os.path.abspath(__file__))
+    # resolve the settings from the arguments or the environment
     if log_dir is None:
         log_dir = os.environ.get("MINPLY_LOG_DIR", os.path.join(_here, "_out"))
     if max_mb is None:
@@ -50,6 +51,7 @@ def setup_logging(log_dir=None, max_mb=None, backups=None,
     console_level = (console_level or os.environ.get("MINPLY_CONSOLE_LEVEL", "ERROR")).upper()
     file_level = (file_level or os.environ.get("MINPLY_FILE_LEVEL", "INFO")).upper()
 
+    # drop the handlers of any earlier call
     for h in list(log.handlers):
         h.close()
         log.removeHandler(h)
@@ -72,22 +74,21 @@ def setup_logging(log_dir=None, max_mb=None, backups=None,
     return log
 
 
-# --- optimisation budget (2026-06-06) --------------------------------------------
+# --- optimisation budget ---------------------------------------------------------
 # Non-convergence must fail FAST and BOUNDED, not run for days. Each (problem, method)
 # optimisation gets a hard LOCAL ceiling on wall-clock and on FE evaluations. The S8R
 # panel costs ~1-3 s/eval; a GA case is ~9 ply-steps x pop*(gens+1) ~= 540 evals, a few
 # minutes. Defaults leave generous head-room, then abort. A search that legitimately
 # needs more is, by policy, a cluster job (COMPOSITE_TARGET=cluster lifts the caps), not
-# a laptop job -- that once kept a local machine busy for 13 h.
-# Single definition of the load multiplier applied to the nominal case loads. Both this
-# module and optimisers/metaheuristics.py read it: they used to carry divergent defaults
-# (1.0 here, 0.44 there), so running the latter as a module silently loaded the panel at
-# 44%. The published campaign runs at 1.0 (experiments/exp4 uses CASES unscaled).
+# a laptop job.
+# Single definition of the load multiplier applied to the nominal case loads, read by both
+# this module and optimisers/metaheuristics.py so the two cannot load the panel differently.
+# The published campaign runs at 1.0 (experiments/exp4 uses CASES unscaled).
 DEFAULT_LOAD_SCALE = 1.0
 
 GA_POP, GA_GENS = 12, 4
 # FE solves charged to the budget for one ply-count step of optimise_case_ga, MEASURED by
-# instrumenting the evaluator (2026-08-26), not estimated: ga_best re-evaluates the whole
+# instrumenting the evaluator, not estimated: ga_best re-evaluates the whole
 # population every generation (elite included), so it costs GA_POP*(GA_GENS+1) buckling
 # solves; a step that clears the buckling threshold then adds one static_metrics solve and
 # one interlaminar solid solve on the winner. 62 solves per step at the current settings.
@@ -106,6 +107,7 @@ class Budget:
 
     def __init__(self, max_seconds=None, max_evals=None, allow_long=None,
                  clock=time.monotonic):
+        # resolve the caps from the arguments or the environment
         if allow_long is None:
             allow_long = (os.environ.get("COMPOSITE_TARGET", "").lower() == "cluster"
                           or os.environ.get("MINPLY_ALLOW_LONG", "0") == "1")
@@ -137,10 +139,9 @@ class Budget:
 NX, NY, LX, LY = 20, 10, 100.0, 50.0
 PLY_T = 0.1
 # Deck lines for the campaign lamina, generated from the single source of truth in
-# fe/materials.py instead of being typed here: the two used to be independent copies, and a
-# third, different lamina (E1 135000, ply 0.125 mm) lived in that registry under the name
-# the paper uses. The assert pins the generated text to the bytes this module shipped, so a
-# change to the registry entry cannot silently move the published deck.
+# fe/materials.py instead of being typed here (`canale2018`; not the generic T300 entry,
+# E1 135000, ply 0.125 mm). The assert pins the generated text to the bytes of the published
+# deck, so a change to the registry entry cannot silently move it.
 def _mat_deck_lines(m: dict) -> list[str]:
     def f(x: float) -> str:
         return f"{x:.0f}." if float(x).is_integer() else repr(x)
@@ -158,21 +159,14 @@ assert MAT == ["*MATERIAL, NAME=layer", "*ELASTIC, TYPE=ENGINEERING CONSTANTS",
 # 3 buckling load cases (axial always -1000) mapped from Composite_buckling_{3,2,1}.inp
 # -> the reference targets >15 / >8 / >5.
 CASES = {
-    # Clean in-plane validation cases (2026-06-05): the campaign is restricted to in-plane
-    # loading, so torsion is zero here.
-    # CAUTION (2026-07-20 audit, A4): the earlier comment on this line read "inert for membrane
-    # buckling (verified: BF unchanged for torsion 0..60000)". The verification was correct but
-    # was being EXTRAPOLATED far past its range.
-    # RE-MEASURED 2026-07-22 (audit B3) on the designs actually DELIVERED in the paper: the C1 row
-    # below used to be the 46-ply design, superseded when the frequency constraint moved C1 to 48
-    # plies, so the paper was quoting torsion sensitivities of a laminate it no longer ships. Both
-    # rows are now the 48-ply / 54-ply extended-set laminates of tab:explicitseq (ccx_2.21):
+    # Clean in-plane validation cases: the campaign is restricted to in-plane loading, so
+    # torsion is zero here. Torsion is NOT inert in general. Measured on the delivered 48-ply /
+    # 54-ply extended-set laminates of tab:explicitseq (ccx_2.21):
     #   T [Nmm]      0       6e4      1e5      1.5e5    2e5      3e5
     #   C1 axial   4.8955  4.8807  4.8546   4.2336   3.1848   2.1298   (-0.30% at 6e4, -56.5% at 3e5)
     #   C3 combo   4.3832  4.3709  4.3463   3.9537   3.1699   2.2621   (-0.28% at 6e4, -48.4% at 3e5)
-    # (the C3 row is unchanged: that design was not superseded.)
-    # i.e. <1% below ~1e5 Nmm, dominant above. fe/reference_cases.py uses 3e5 Nmm and its
-    # docstring is right to say torsion is NOT inert there. Do not restore the "inert" wording.
+    # i.e. <1% below ~1e5 Nmm, dominant above. fe/reference_cases.py uses 3e5 Nmm, where torsion
+    # matters.
     # Three distinct in-plane buckling cases with a common safety-factor target BLF>=4.
     "c1_axial":  dict(axial=-2400., side=0.,    torsion=0., threshold=4.),  # pure axial      -> 0-dominated
     "c2_side":   dict(axial=0.,     side=4900., torsion=0., threshold=4.),  # pure shear      -> +-45-richer
@@ -205,6 +199,7 @@ def gen_valid(alpha, n, rng, prefer=None, pbias=0.0):
     With prefer=[angles] and pbias in [0,1], bias the next ply toward the preferred
     angles (load-aligned search) while always respecting the <=45 step / <=3 consecutive."""
     for _ in range(3000):
+        # random first ply, then admissible plies up to length n
         s = [rng.choice(prefer if (prefer and rng.random() < pbias) else alpha)]
         ok = True
         while len(s) < n:
@@ -258,7 +253,7 @@ def gen_guided_exact(alpha, n, rng, prefer=None, pbias=0.0, tries=None):
     instead of built-and-rejected. O(n) per draw, no rejection, never returns None when the
     language is non-empty (and raises, instead of silently failing, when it IS empty).
 
-    Measured 2026-08-06 on the extended set at N=44: 0.09 ms per laminate against 99.8 ms
+    Measured on the extended set at N=44: 0.09 ms per laminate against 99.8 ms
     for `gen_guided`, which needs ~1993 build-and-reject attempts per success and fails
     outright 4.5% of the time.
 
@@ -268,7 +263,7 @@ def gen_guided_exact(alpha, n, rng, prefer=None, pbias=0.0, tries=None):
         is part of how `ga_best` seeds its population; conditioning the draw on a
         composition (which the DP can do exactly, by weighting the final cells) is the
         proper replacement and is not implemented here.
-      - the published campaign ran on `gen_guided`. Switching the default would make the
+      - the published designs come from `gen_guided`. Switching the default would make the
         delivered designs irreproducible for the sake of a speed-up on a step that is not
         the bottleneck (the FE solve is).
     """
@@ -279,6 +274,7 @@ def gen_guided_exact(alpha, n, rng, prefer=None, pbias=0.0, tries=None):
 
 def _nodes_elems(nx=NX, ny=NY, lx=LX, ly=LY):
     ID, nodes, nid = {}, [], 1
+    # corner and mid-side nodes of the S8R grid, no centre nodes
     for I in range(2 * nx + 1):
         for J in range(2 * ny + 1):
             if I % 2 == 1 and J % 2 == 1:
@@ -286,6 +282,7 @@ def _nodes_elems(nx=NX, ny=NY, lx=LX, ly=LY):
             ID[(I, J)] = nid
             nodes.append((nid, I * lx / (2 * nx), J * ly / (2 * ny)))
             nid += 1
+    # eight-node elements: corners first, then mid-sides
     elems = []
     e = 1
     for i in range(nx):
@@ -304,18 +301,20 @@ def make_ccx_deck(seq, case, mesh=None):
     """Build the S8R shell deck. mesh=None uses the module-default 20x10 grid (byte-identical
     to the published campaign). Pass mesh=(nx,ny) or (nx,ny,lx,ly) for a mesh-refinement sweep
     (panel C of the pitfalls figure): nodes, elements, clamp, tip and CLOAD are ALL rebuilt from
-    the same (nx,ny,lx,ly), so the deck stays internally consistent at any resolution -- the
-    freeze that made a runtime NX,NY change divide by zero (2026-07-20) is gone."""
+    the same (nx,ny,lx,ly), so the deck stays internally consistent at any resolution."""
+    # default mesh or a rebuilt one
     if mesh is None:
         ID, NODES, ELEMS, nx, ny, lx, ly = _ID, _NODES, _ELEMS, NX, NY, LX, LY
     else:
         nx, ny = mesh[0], mesh[1]
         lx, ly = (mesh[2], mesh[3]) if len(mesh) >= 4 else (LX, LY)
         ID, NODES, ELEMS = _nodes_elems(nx, ny, lx, ly)
+    # nodes and elements
     L = ["*HEADING", "shell optimiser candidate", "*NODE"]
     L += [f"{n}, {x:.4f}, {y:.4f}, 0.0" for n, x, y in NODES]
     L.append("*ELEMENT, TYPE=S8R, ELSET=EALL")
     L += [f"{e}, " + ", ".join(map(str, c)) for e, c in ELEMS]
+    # one orientation per angle, then the composite section and the material
     angles = sorted(set(seq))
     onm = {a: f"O{str(a).replace('-', 'm')}" for a in angles}
     for a in angles:
@@ -323,10 +322,12 @@ def make_ccx_deck(seq, case, mesh=None):
     L.append("*SHELL SECTION, COMPOSITE, ELSET=EALL")
     L += [f"{PLY_T},,layer,{onm[a]}" for a in seq]
     L += MAT
+    # clamped root and the buckling step
     clamp = [ID[(0, J)] for J in range(2 * ny + 1) if (0, J) in ID]
     L.append("*NSET, NSET=CLAMP")
     L += [",".join(map(str, clamp[k:k + 16])) for k in range(0, len(clamp), 16)]
     L += ["*BOUNDARY", "CLAMP, 1, 6", "*STEP", "*BUCKLE", "2"]
+    # tip loads: axial and side shared equally, torsion as a linear distribution about the centre
     tip = [(ID[(2 * nx, J)], J * ly / (2 * ny)) for J in range(2 * ny + 1) if (2 * nx, J) in ID]
     yc = sum(y for _, y in tip) / len(tip)
     sumr = sum((y - yc) ** 2 for _, y in tip) or 1.0
@@ -343,18 +344,16 @@ def make_ccx_deck(seq, case, mesh=None):
 class SolverFailure(RuntimeError):
     """The FE solve did not produce a result. NOT a bad candidate: a failure.
 
-    It exists because until 26/08/2026 every failure of this function (ccx binary missing,
-    exit code != 0 -- never checked --, .dat missing or truncated, regex that does not match,
-    timeout) returned -1.0, which is also a POSSIBLE buckling factor (negative factors
-    exist: reversed load). The GA treated it as a poor candidate. Demonstrated: a
-    whole campaign launched without a solver ended with a clean "INFEASIBLE up to N ply" and
-    a silent console (the log policy is errors-only and the warning ended up in the rotated journal),
-    and the certification of exp7 would have passed with a gap of 0.00%.
+    Every failure of the solve (ccx binary missing, exit code != 0, .dat missing or truncated,
+    regex that does not match, timeout) raises this. A sentinel such as -1.0 would be a POSSIBLE
+    buckling factor (negative factors exist: reversed load), which the GA would treat as a poor
+    candidate: a campaign launched without a solver would end with a clean "INFEASIBLE up to N
+    ply" and, under the errors-only console policy, no visible warning.
     """
 
 
 # Safety valve for the experiments that deliberately TEST failures: if set,
-# the historical sentinel is restored. Do not use it in a campaign.
+# a failure returns the sentinel -1.0 instead of raising. Do not use it in a campaign.
 _ALLOW_SENTINEL = os.environ.get("CCX_ALLOW_FAILURE_SENTINEL", "0") == "1"
 SOLVER_FAILURES = 0          # process counter, read by the experiments that report it
 
@@ -374,6 +373,7 @@ def buckling_factor(args):
     mesh = args[2] if len(args) > 2 else None  # (seq, case, mesh) opts into a refined grid
     d = tempfile.mkdtemp()
     try:
+        # solve in a scratch directory and read the first eigenvalue
         open(d + "/job.inp", "w").write(make_ccx_deck(seq, case, mesh=mesh))
         r = subprocess.run([CCX, "-i", "job"], cwd=d, capture_output=True, timeout=120,
                            env={**os.environ, "OMP_NUM_THREADS": "1"})  # ccx<2.21 threaded buckling is wrong
@@ -398,17 +398,16 @@ def buckling_factor(args):
 
 # ---- static constraints (displacement + in-plane stress) on the shell ----------
 # Composite_static_1.inp load case: axial 20000, side 5000 (own load, scaled by LOAD_SCALE).
-STATIC_LOAD = dict(axial=10000., side=3000., torsion=0.)  # 2026-06-05: moderated so static is a check with margin
+STATIC_LOAD = dict(axial=10000., side=3000., torsion=0.)  # moderated so static is a check with margin
 DISP_MAX, SIGMA_MAX, PEEL_MAX = 1.1, 700.0, 10.0   # constraints 6, 5 (in-plane), 5 (peel)
 
 
 def _delam_Q(seq, sload):
     """Q from the solid solver. A FAILURE raises, it does not return None.
 
-    `interlaminar` signals the failure with a dict {"error": ...} WITHOUT the key Q: the two loops
-    of this module did `.get("Q")` and got None, which then ended up in the `status="delam"`
-    branch -- i.e. a solver failure was indistinguishable from "computed, and Q>=1",
-    and the ascending sweep carried on as if the constraint had been measured and violated.
+    `interlaminar` signals the failure with a dict {"error": ...} WITHOUT the key Q; reading it
+    with `.get("Q")` would send a solver failure into the `status="delam"` branch, i.e. make it
+    indistinguishable from "computed, and Q>=1".
     """
     from fe.interlaminar import interlaminar
     il = interlaminar(seq, axial=sload["axial"], side=sload["side"], nx=20, ny=10)
@@ -420,8 +419,7 @@ def _delam_Q(seq, sload):
 
 def _violated():
     """Dict of violated constraints. It carries the SAME keys as the success dict, `peel_max`
-    included: the two dicts used to diverge, and a consumer doing `m["peel_max"]` hit a
-    KeyError on the error branch, or -- with `.get` -- another silent None."""
+    included, so a consumer doing `m["peel_max"]` gets neither a KeyError nor a silent None."""
     inf = float("inf")
     return dict(disp=inf, sx=inf, sy=inf, peel=inf, peel_max=inf, ishear=inf)
 
@@ -451,11 +449,13 @@ def static_metrics(args):
         from fe.frd_parse import parse_frd_static
     d = tempfile.mkdtemp()
     try:
+        # static solve, then max displacement from the .frd
         open(d + "/job.inp", "w").write(make_ccx_static_deck(seq, sload, mesh=mesh))
         subprocess.run([CCX, "-i", "job"], cwd=d, capture_output=True, timeout=120,
                        env={**os.environ, "OMP_NUM_THREADS": "1"})  # ccx<2.21 threaded buckling is wrong
         frd = open(d + "/job.frd").read() if os.path.exists(d + "/job.frd") else ""
         umax = max((x["umag"] for x in parse_frd_static(frd)["disp"]), default=float("inf"))
+        # scan the STRESS block for the in-plane maxima and the interlaminar samples
         sx = sy = 0.0
         szz, ishv = [], []
         instress = False
@@ -473,12 +473,10 @@ def static_metrics(args):
                     nstress += 1
                     sx = max(sx, abs(v[0])); sy = max(sy, abs(v[1]))
                     szz.append(abs(v[2])); ishv.append(max(abs(v[4]), abs(v[5])))
-        # The two halves of this function had OPPOSITE polarities: the displacement is
-        # fail-closed (`default=inf`), the stress was fail-open (sx=sy=0.0 to start with, and the 95th
-        # percentile of an empty list is 0.0). A .frd with a DISP block but NO STRESS block
-        # -- truncated output, lost `*EL FILE`, interrupted write -- therefore gave a
-        # finite disp and ALL the stress metrics at 0.0 MPa, and the gate
-        # `sx <= SIGMA_MAX and sy <= SIGMA_MAX` passed. Now a missing block = violated constraints.
+        # Fail-closed, like the displacement (`default=inf`): sx=sy start at 0.0 and the 95th
+        # percentile of an empty list is 0.0, so a .frd with a DISP block but NO STRESS block
+        # -- truncated output, lost `*EL FILE`, interrupted write -- would pass the strength gate.
+        # A missing block is therefore treated as violated constraints.
         if nstress == 0:
             log.error("static eval: no rows in the STRESS block (frd of %d bytes) -- "
                       "strength constraints treated as VIOLATED, not as satisfied",
@@ -533,6 +531,7 @@ def ga_best(case, n, alpha, pool, rng, pop=GA_POP, gens=GA_GENS, guided=False, t
     if guided and os.environ.get("EXACT_SAMPLER", "0") == "1":
         gen = gen_guided_exact        # opt-in: uniform exact draw, no rejection (see there)
     seeds = [[0], [45, -45], [0, 45, -45], None]
+    # initial population from the generator, cycling the preferred angles
     P = []
     tries = 0
     while len(P) < pop and tries < pop * 8:
@@ -543,10 +542,12 @@ def ga_best(case, n, alpha, pool, rng, pop=GA_POP, gens=GA_GENS, guided=False, t
             P.append(s)
     if not P:
         return -1.0, None
+    # evaluate it and record the first trace point
     fits = pool.map(buckling_factor, [(p, case) for p in P])
     n_eval = len(P)
     if trace is not None:
         trace.append((n_eval, max(fits)))
+    # each generation: keep the elite and refill the population
     for _ in range(gens):
         ranked = [p for _, p in sorted(zip(fits, P), key=lambda t: -t[0])]
         elite = ranked[:max(2, pop // 3)]
@@ -567,6 +568,7 @@ def ga_best(case, n, alpha, pool, rng, pop=GA_POP, gens=GA_GENS, guided=False, t
                     child = repair(child, alpha)
                 kids.append(child)
         P = elite + kids
+        # evaluate the new generation
         fits = pool.map(buckling_factor, [(p, case) for p in P])
         if trace is not None:
             n_eval += len(P)
@@ -585,6 +587,7 @@ def optimise_case_ga(name, case, alpha, ply_counts, pool, scale, seed=0, budget=
     guided = os.environ.get("GUIDELINES", "0") == "1"
     sload = {**STATIC_LOAD, "axial": STATIC_LOAD["axial"] * scale,
              "side": STATIC_LOAD["side"] * scale, "torsion": 0., "threshold": 0.}
+    # ascending ply count: stop at the first N that passes every check
     for n in ply_counts:
         if budget is not None:
             reason = budget.overrun()
@@ -594,6 +597,7 @@ def optimise_case_ga(name, case, alpha, ply_counts, pool, scale, seed=0, budget=
                           "(COMPOSITE_TARGET=cluster), not this machine.", name, reason, n)
                 return dict(name=name, n_plies=None, seq=None, budget_exceeded=True)
             budget.tick(EVALS_PER_PLY_STEP)
+        # best buckling factor at this N
         bf, seq = ga_best(case, n, alpha, pool, rng, guided=guided)
         if seq is None:
             log.info("  %s N=%2d: no guideline-compliant candidate", name, n)
@@ -601,6 +605,7 @@ def optimise_case_ga(name, case, alpha, ply_counts, pool, scale, seed=0, budget=
         if bf < case["threshold"]:
             log.info("  %s N=%2d: GA buckling BF=%7.3f (<%s) -> no", name, n, bf, case["threshold"])
             continue
+        # static constraints on the shell
         m = static_metrics((seq, sload))
         ok_shell = (m["disp"] <= DISP_MAX and m["sx"] <= SIGMA_MAX and m["sy"] <= SIGMA_MAX)
         Q = None
@@ -623,6 +628,7 @@ def optimise_case(name, case, alpha, ply_counts, ncand, pool, seed=0, budget=Non
     rng = random.Random(seed)
     # load-aware bias strategies: 0-heavy (axial), +-45-heavy (shear/torsion), mixed, random
     biases = [([0], 0.8), ([45, -45], 0.8), ([0, 45, -45], 0.7), (None, 0.0)]
+    # ascending ply count: stop at the first N whose best candidate passes
     for n in ply_counts:
         if budget is not None:
             reason = budget.overrun()
@@ -632,6 +638,7 @@ def optimise_case(name, case, alpha, ply_counts, ncand, pool, seed=0, budget=Non
                           "(COMPOSITE_TARGET=cluster), not this machine.", name, reason, n)
                 return dict(name=name, n_plies=None, bf=None, seq=None, budget_exceeded=True)
             budget.tick(ncand)
+        # candidates for every bias strategy
         cands = []
         for prefer, pb in biases:
             for _ in range(max(1, ncand // len(biases) + 1)):
@@ -640,6 +647,7 @@ def optimise_case(name, case, alpha, ply_counts, ncand, pool, seed=0, budget=Non
                     cands.append(s)
         if not cands:
             continue
+        # evaluate them and keep the best
         facs = pool.map(buckling_factor, [(s, case) for s in cands])
         best_f, best_s = max(zip(facs, cands), key=lambda t: t[0])
         feasible = best_f >= case["threshold"]
@@ -657,8 +665,7 @@ MODELS = {"shell", "solid"}
 def _run_optimiser(optimiser, case, n, alpha, pool, rng, guided=False):
     """Route to the requested metaheuristic and return (bf, seq).
 
-    "GA" stays on the in-module guideline-aware ga_best (so guided= keeps working and
-    backward compatibility is preserved). "ACO"/"PSO" delegate to metaheuristics,
+    "GA" uses the in-module guideline-aware ga_best (so guided= applies). "ACO"/"PSO" delegate to metaheuristics,
     whose ga/aco/pso read the alphabet from the module global ALPHA -- we set it
     explicitly per call so the chosen alphabet is honoured (never silent).
     """
@@ -696,12 +703,14 @@ def optimise_stacking(case_name, alphabet_name, ply_counts, scale=1.0, seed=1,
         delam_Q, delam_note, disp, sx, sy, scale, trace:[{n, bf, status, ...}]}.
         feasible=False with n_plies=None if none found.
     """
+    # validate the arguments
     if optimiser not in OPTIMISERS:
         raise ValueError(f"unknown optimiser {optimiser!r}; choose from {sorted(OPTIMISERS)}")
     if model not in MODELS:
         raise ValueError(f"unknown model {model!r}; choose from {sorted(MODELS)}")
     if alphabet_name not in ALPHABETS:
         raise ValueError(f"unknown alphabet {alphabet_name!r}; choose from {list(ALPHABETS)}")
+    # loads: explicit ones or the curated case
     explicit = axial is not None or side is not None or target is not None
     if explicit:
         # User-supplied loads override the curated case (CeNoSilentOptimiserOrLoad). A
@@ -715,6 +724,7 @@ def optimise_stacking(case_name, alphabet_name, ply_counts, scale=1.0, seed=1,
         if case_name not in CASES:
             raise ValueError(f"unknown case {case_name!r}; choose from {list(CASES)}")
         base = CASES[case_name]
+    # scaled case, alphabet, rng and static load
     case = {**base, "axial": base["axial"] * scale, "side": base["side"] * scale,
             "torsion": base["torsion"] * scale}
     alpha = ALPHABETS[alphabet_name]
@@ -743,6 +753,7 @@ def optimise_stacking(case_name, alphabet_name, ply_counts, scale=1.0, seed=1,
         r.update(extra)
         return r
 
+    # ascending ply count: stop at the first N that passes every active constraint
     trace = []
     try:
         for n in ply_counts:
@@ -756,6 +767,7 @@ def optimise_stacking(case_name, alphabet_name, ply_counts, scale=1.0, seed=1,
             if bf < case["threshold"]:
                 trace.append({"n": n, "bf": round(bf, 3), "status": "buckling-fail"})
                 continue
+            # static constraints on the shell
             m = static_metrics((seq, sload))
             ok_shell = (m["disp"] <= DISP_MAX and m["sx"] <= SIGMA_MAX and m["sy"] <= SIGMA_MAX)
             Q = None
@@ -797,6 +809,7 @@ if __name__ == "__main__":
         pass
 
     setup_logging()   # errors-only console + bounded rotating journal in cases/_out
+    # run settings from the command line and the environment
     aset = sys.argv[1] if len(sys.argv) > 1 else "set1"
     alpha = ALPHABETS[aset]
     scale = float(os.environ.get("LOAD_SCALE", str(DEFAULT_LOAD_SCALE)))
@@ -805,6 +818,7 @@ if __name__ == "__main__":
     plies = [16, 24, 32, 40, 44, 48, 52, 56, 60]
     ncand = int(os.environ.get("NCAND", "12"))
     t0 = time.time()
+    # minimum-ply search per case
     with Pool(int(os.environ.get("NPROC", str(os.cpu_count())))) as pool:
         log.info("=== alphabet %s %s | load_scale %s | GA | %d workers ===",
                  aset, alpha, scale, pool._processes)

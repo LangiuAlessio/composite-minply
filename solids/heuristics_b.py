@@ -20,8 +20,8 @@ optimisers/metaheuristics.py and constrained_search.ga_best, with their paramete
          beta calibrated before the campaign so that the mean number of preferred plies matches the
          rejection generator it replaces (calibrate_beta).
 The unguided arms do not impose balance and the 10% rule by construction: an inadmissible laminate is
-evaluated and penalised by mu * violations, mu = 0.5 * median objective of 200 exact draws (as in the
-campaign of 28/09). The guided arms never evaluate an inadmissible laminate.
+evaluated and penalised by mu * violations, mu = 0.5 * median objective of 200 exact draws (as in
+run_fe.py). The guided arms never evaluate an inadmissible laminate.
 """
 from __future__ import annotations
 
@@ -55,6 +55,7 @@ class Weighted:
         self.pref = set(pref or ())
         self.om = {b: (math.exp(beta) if b in self.pref else 1.0) for b in L.spec.alpha}
         m = self.sp.L
+        # backward pass: weighted completion count of each cell
         W = [dict() for _ in range(m)]
         W[m - 1] = {c: 1.0 for c, v in L.f[m - 1].items() if v > 0}
         for j in range(m - 2, -1, -1):
@@ -78,6 +79,7 @@ class Weighted:
         sp, L = self.sp, self.L
         cell = _pick_weighted(rng, self.first)
         word = [L.S[cell[0]][0]]
+        # forward draw, proportional to the completion weights
         for j in range(1, sp.L):
             q, s = cell
             opts = []
@@ -185,6 +187,7 @@ def run(ar, arm, seed, budget, target_abs=4.0):
         st['children'] += 1
         return x
 
+    # dispatch to the family of the arm
     left = lambda: budget - st['evals']
     fam = arm.split('-')[0]
     if fam == 'ACO':
@@ -218,6 +221,7 @@ def _aco(ar, arm, rng, st, evaluate, timed, left, ants=16, rho=0.15, q=1.0):
     tau = [[1.0] * len(A) for _ in range(m)]
 
     def ant():
+        # unguided: local rules, then repair
         if arm == 'ACO-U':
             seq = []
             for pos in range(m):
@@ -225,6 +229,7 @@ def _aco(ar, arm, rng, st, evaluate, timed, left, ants=16, rho=0.15, q=1.0):
                         and not (pos >= 3 and seq[-1] == seq[-2] == seq[-3] == a)] or list(range(len(A)))
                 seq.append(A[_pick_idx(rng, feas, [tau[pos][j] for j in feas])])
             return repair(seq, A)
+        # guided: only plies that keep a completion
         seq, cell = [], None
         for pos in range(m):
             opts = ar.complete_opts(pos, cell)
@@ -233,12 +238,15 @@ def _aco(ar, arm, rng, st, evaluate, timed, left, ants=16, rho=0.15, q=1.0):
             seq.append(b)
         return seq
 
+    # colony loop until the budget is spent
     while left() > 0:
         colony = [timed(ant) for _ in range(min(ants, left()))]
         fits = [evaluate(h) for h in colony]
+        # evaporation
         for r in range(m):
             for j in range(len(A)):
                 tau[r][j] *= (1 - rho)
+        # reinforce the best quarter of the colony
         for f, h in sorted(zip(fits, colony), key=lambda x: -x[0])[:max(2, len(colony) // 4)]:
             for pos in range(m):
                 tau[pos][A.index(h[pos])] += q * max(f, 0.0)
@@ -265,6 +273,7 @@ def _pso(ar, arm, rng, st, evaluate, timed, left, swarm=16, w=0.5, c1=0.6, c2=0.
             return ar.weighted('pso', pref).draw(rng)
         return _gen_valid_half(ar, rng, pref, 0.4)
 
+    # initial swarm and bests
     X = [timed(init) for _ in range(min(swarm, left()))]
     fits = [evaluate(x) for x in X]
     pbest, pbest_f = [list(x) for x in X], list(fits)
@@ -293,6 +302,7 @@ def _pso(ar, arm, rng, st, evaluate, timed, left, swarm=16, w=0.5, c1=0.6, c2=0.
             out.append(b)
         return out
 
+    # move the swarm, then update the personal and global bests
     while left() > 0:
         n = min(len(X), left())
         for i in range(n):
@@ -310,9 +320,11 @@ def _cut_child(ar, p1, p2, rng, pmut=0.3):
     """Admissible cut (else weighted Draw), then a swap accepted by Test (closed_form_benchmark.lang_child
     with m explicit)."""
     auto, sp, m = ar.auto, ar.sp, ar.m
+    # prefix states and counters of both parents
     s1, s2 = auto.states(p1), auto.states(p2)
     k1, k2 = auto.counters(p1), auto.counters(p2)
     tot2 = k2[-1]
+    # admissible cut points
     cuts = []
     for i in range(1, m):
         if s1[i - 1] != s2[i - 1]:
@@ -322,11 +334,13 @@ def _cut_child(ar, p1, p2, rng, pmut=0.3):
             cnt[a] = cnt.get(a, 0) + k - k2[i - 1].get(a, 0)
         if E4.accept_counts(cnt, sp):
             cuts.append(i)
+    # cut at a random admissible point, else draw afresh
     if cuts:
         i = rng.choice(cuts)
         c = list(p1[:i]) + list(p2[i:])
     else:
         c = ar.weighted('ga', rng.choice(GA_SEEDS)).draw(rng)
+    # swap mutation, kept only if admissible
     if rng.random() < pmut:
         for _ in range(20):
             i, j = rng.randrange(m), rng.randrange(m)
@@ -350,8 +364,10 @@ def _ga(ar, arm, rng, st, evaluate, timed, left, pop=16):
             return ar.weighted('ga', pref).draw(rng)
         return _gen_valid_half(ar, rng, pref, 0.5)
 
+    # initial population
     P = [timed(lambda k=k: init(k)) for k in range(min(pop, left()))]
     F = [evaluate(h) for h in P]
+    # generations: elite kept, children bred from it
     while left() > 0:
         order = sorted(range(len(P)), key=lambda k: -F[k])
         elite = [P[k] for k in order[:max(2, pop // 3)]]
@@ -390,8 +406,10 @@ def _dga(ar, arm, rng, st, evaluate, timed, left, pop=40):
             full = gen_guided(ar.alpha, ar.N, rng, prefer=pref, pbias=0.6 if pref else 0.0)
         return full[:ar.m]
 
+    # initial population
     P = [timed(lambda k=k: gen(DGA_SEEDS[k % len(DGA_SEEDS)])) for k in range(min(pop, left()))]
     F = [evaluate(h) for h in P]
+    # keep the best third, regenerate the rest
     while left() > 0:
         order = sorted(range(len(P)), key=lambda k: -F[k])
         keep = max(2, pop // 3)

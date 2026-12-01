@@ -6,6 +6,7 @@ from pathlib import Path
 HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE))
 from fe_analysis_helpers import mw
+# load the records and the setup
 R = [json.loads(l) for l in (HERE / 'c_runs.jsonl').read_text().splitlines()]
 SET = json.loads((HERE / 'c_setup.json').read_text())
 ARMS = ('GA-G', 'ACO-G', 'PSO-G', 'DGA-F', 'DGA-D', 'LP-D', 'LP-GA')
@@ -13,12 +14,14 @@ BLOCKS = [('S8', 'c1_axial', 46), ('S8', 'c3_combo', 52)]
 MISS = 689
 out = []; P = out.append
 rs = lambda a, c, arm: sorted((r for r in R if r['alpha'] == a and r['case'] == c and r['arm'] == arm), key=lambda r: r['seed'])
+# the campaign must be complete
 assert len(R) == 280 and all(len(rs(a, c, arm)) == 20 for a, c, _ in BLOCKS for arm in ARMS), 'incomplete campaign'
 # ---------------- HC1: full screen of the recorded laminates, best first, up to 40 per block
 if '--screen' in sys.argv:
     sys.path.insert(0, str(HERE.parent)); sys.path.insert(0, str(HERE.parent / 'experiments'))
     from optimisers import constrained_search as CS
     from exp3b_c1_freq_constrained import full_screen
+    # screen up to 40 recorded laminates per block, best first
     scr = {}
     for a, c, N in BLOCKS:
         pool = {}
@@ -36,7 +39,9 @@ if '--screen' in sys.argv:
             if row['feasible']:
                 break
         scr[f'{a}|{c}'] = rows
+    # store the screen
     (HERE / 'c_screen.json').write_text(json.dumps(scr, indent=1))
+# read the stored screen
 SCR = json.loads((HERE / 'c_screen.json').read_text())
 P('HC1  first laminate at N-2 that passes the full screen (recorded laminates, best BLF first, up to 40)')
 feas = {}
@@ -55,6 +60,7 @@ def holm(ps):
     return res
 P('\nHC2  LP-D, LP-GA vs GA-G, ACO-G (Mann-Whitney two-sided, p = max(asymptotic, permutation), Holm over 8)')
 M2 = lambda r: r['first_abs'] if r['first_abs'] is not None else MISS
+# test each LP arm against each guided arm
 for a, c, N in BLOCKS:
     tests = []
     for lp in ('LP-D', 'LP-GA'):
@@ -84,7 +90,9 @@ LPV = json.loads((HERE / 'screen_lpv.json').read_text())
 P('\nHC4  LP-V (rounded relaxed optimum, one evaluation)')
 for k, v in LPV.items():
     P(f"  {k} N={v['N']}: BLF {v['buckling']:.4f}, f1 {v['f1_Hz']:.1f} Hz, feasible {v['feasible']}")
+# write the text report
 txt = '\n'.join(out); print(txt); (HERE / 'OUTPUT_C_2026-10-01.txt').write_text(txt + '\n')
+# LaTeX table: one row per block and arm
 CN = {'c1_axial': 'axial', 'c3_combo': 'combined'}
 NAME = {'GA-G': 'G-GA', 'ACO-G': 'G-ACO', 'PSO-G': 'G-PSO', 'DGA-F': 'DGA', 'DGA-D': 'DGA+Draw', 'LP-D': 'LP-draw', 'LP-GA': 'LP-GA'}
 lines = []

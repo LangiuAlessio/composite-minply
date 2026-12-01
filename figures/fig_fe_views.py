@@ -1,29 +1,20 @@
 #!/usr/bin/env python3
 """Figures 1-3: three views of the validated reference model, computed HERE with CalculiX.
 
-Why this script exists. Until 2026-07-27 the three views in the paper were screenshots of
-the original Abaqus session, extracted from a .docx: 1086x446, 1171x514 and 1188x819
-pixels, i.e. 172, 186 and 189 dpi at the width the paper prints them, against the 600 dpi
-journals ask for combination/colour art. There was no higher-resolution copy on our side,
-and one of them (the modal view) had its colour bar recomposed by hand, which the paper had
-to disclose. Both problems dissolve if the views are OURS: this script solves the same three
-cases on the validated decks in this bundle and draws them as vector PDF, so resolution stops
-being a quantity at all, and the figures move from "not reproducible without a licence" to
-reproducible by anyone with ccx.
+The script solves the three cases on the validated decks in this bundle and draws them as
+vector PDF, so resolution is not a quantity at all and the figures are reproducible by anyone
+with ccx, without an Abaqus licence.
 
-They are drawn in the LOOK of the originals, not in a plotting-library style: same twelve-band
-colour ramp (sampled from the original legend, see figures/_abaqus_style.py), same
-legend box, same axis triad, deformed surface and solid block in axonometric projection. The
-first attempt, on 2026-07-27, replaced them with flat maps in millimetres; the authors decided
-on 2026-07-28 to keep the views as they looked, so what changed is the resolution and the
-provenance, not the picture.
+They are drawn in the LOOK of the original Abaqus views, not in a plotting-library style: same
+twelve-band colour ramp (sampled from the original legend, see figures/_abaqus_style.py), same
+legend box, same axis triad, deformed surface and solid block in axonometric projection.
 
 What it draws, all on ONE laminate so the three read as one model -- the 60-ply symmetric
 cross-ply [0/90]_15s that is already the cross-solver anchor of the validation table:
 
   (1) first buckling eigenvector, S8R shell, axial+shear at the FIRST load scheme
       (-1000 N axial, 5000 N shear) -- the row tab:validation compares against Abaqus,
-      NOT a campaign case of tab:buckling, whose magnitudes were retuned later;
+      NOT a campaign case of tab:buckling, which uses different magnitudes;
   (2) first flexural mode of the same shell (the frequency row of tab:validation);
   (3) in-plane sigma_11 and peel sigma_33 on the C3D8I solid under the static case S1.
 
@@ -101,6 +92,7 @@ def run_deck(deck: str, threads: int = 1, timeout: int = 3600) -> dict:
                            timeout=timeout,
                            env={**os.environ, 'OMP_NUM_THREADS': str(threads)})
         el = time.time() - t0
+        # read the result files before the scratch directory is removed
         frd = (Path(d) / 'job.frd')
         dat = (Path(d) / 'job.dat')
         return {'frd': frd.read_text() if frd.exists() else '',
@@ -117,13 +109,14 @@ def _blocks(frd: str, kind: str):
     IS the buckling factor of that mode, for *FREQUENCY it is the eigenvalue. It matters
     because ccx writes THREE DISP blocks for a two-mode buckling job -- the first is the
     static pre-solution at step value 0, and reading it as "mode 1" gives a field that is
-    not the eigenvector at all (it is what made the first run of this script draw zeros).
+    not the eigenvector at all (it draws zeros).
     """
     lines = frd.splitlines()
     out = []
     for i, ln in enumerate(lines):
         u = ln.upper()
         if u.lstrip().startswith('-4') and kind in u:
+            # step value from the 100CL header just above the block
             val = 0.0
             for back in lines[max(0, i - 8):i]:
                 if back.startswith('  100CL'):
@@ -131,6 +124,7 @@ def _blocks(frd: str, kind: str):
                         val = float(back.split()[2])
                     except (IndexError, ValueError):
                         val = 0.0
+            # skip the component headers and read the node rows
             j = i + 1
             while j < len(lines) and lines[j][:3].strip() == '-5':
                 j += 1
@@ -165,6 +159,7 @@ def mode_field(frd: str, kind: str = 'DISP'):
     if not blocks:
         return None
     val, disp = blocks[0]
+    # keep the largest magnitude per (x, y) across the thickness
     coords = frd_coords(frd)
     acc = {}
     for n, v in disp.items():
@@ -175,6 +170,7 @@ def mode_field(frd: str, kind: str = 'DISP'):
         mag = float(np.linalg.norm(v[:3]))
         if mag > acc.get(key, (-1.0, None))[0]:
             acc[key] = (mag, np.asarray(v[:3], dtype=float))
+    # arrays in sorted plane order
     keys = sorted(acc)
     xy = np.array(keys, dtype=float)
     U = np.array([acc[k][1] for k in keys])
@@ -217,19 +213,16 @@ def mode_figure(xy, U, mag, note: str | None = None, figsize=(4.19, 1.71),
     to 56%, and the 7.5 pt legend text would reach the reader at 4 pt. At this
     size the scale is nearly 1:1 and the legend stays legible.
 
-    The CANVAS, however, must contain the object. Until 2026-07-29 it did not: the 3D axes
-    overflow the figure on purpose (in perspective the camera moves the object away, and without
-    this the panel would remain a postage stamp next to the legend), but the rect was so
-    large that the panel itself ended up beyond the edge -- 11% of the lower side and 4% of the
-    right one covered in ink in the buckling view, 5% of the upper one in the modal view.
-    `pdfcrop` does not recover them: it trims white, it does not rebuild ink that was never drawn.
-    The fix does NOT touch view, focal length, perspective nor the ratio between legend and object,
-    which are calibrated on the original figures: it widens the canvas and shifts the content,
-    leaving every element at the same ABSOLUTE size in inches. The constants below
-    are the old ones carried over to the new canvas (measured in
-    a working measurement script, `layout_probe.py`, not in the bundle: real footprint 4.15 x 1.67 in on a canvas that was
-    4.1 x 1.72). If the view is touched, the footprint is measured again and they are redone: the canvas
-    is not tightened until it "looks right"."""
+    The CANVAS, however, must contain the object. The 3D axes overflow the figure on purpose
+    (in perspective the camera moves the object away, and without this the panel would remain a
+    postage stamp next to the legend), but the panel itself must stay inside the canvas:
+    `pdfcrop` trims white, it does not rebuild ink that was never drawn. View, focal length,
+    perspective and the ratio between legend and object are calibrated on the original figures;
+    the canvas size and the rect are set from the measured ink footprint (real footprint
+    4.15 x 1.67 in, measured with a layout script that is not in the bundle). If the view is
+    touched, the footprint is measured again and the constants redone: the canvas is not
+    tightened until it "looks right"."""
+    # deformed surface, band legend and axis triad
     fig = plt.figure(figsize=figsize)
     ax = fig.add_axes(list(rect), projection='3d')
     LX, LY, zr = A.draw_deformed_surface(fig, ax, xy, U, mag, elev=elev, azim=azim,
@@ -246,11 +239,13 @@ def mode_figure(xy, U, mag, note: str | None = None, figsize=(4.19, 1.71),
 
 def draw_field(ax, tri, values, label, cmap=FIELD_CMAP, levels=18, fmt=None):
     """Filled field on the panel, with the clamped edge marked. Returns the mappable."""
+    # filled contours and the clamped edge
     tcf = ax.tricontourf(tri, values, levels=levels, cmap=cmap)
     ax.tricontour(tri, values, levels=levels, colors='white', linewidths=0.15, alpha=0.55)
     ax.plot([0, 0], [0, R.LY], color=INK, lw=2.2, solid_capstyle='butt', zorder=5)
     ax.annotate('clamped', xy=(0, R.LY / 2), xytext=(4, R.LY / 2 + 3.2),
                 color=INK, fontsize=7.5, rotation=90, va='center', ha='left')
+    # axes in true proportions
     ax.set_aspect('equal')
     ax.set_xlim(-2, R.LX + 2)
     ax.set_ylim(-2, R.LY + 2)
@@ -258,6 +253,7 @@ def draw_field(ax, tri, values, label, cmap=FIELD_CMAP, levels=18, fmt=None):
     ax.set_ylabel('y [mm]')
     for s in ('top', 'right'):
         ax.spines[s].set_visible(False)
+    # colour bar only when the field has a label
     cb = ax.figure.colorbar(tcf, ax=ax, fraction=0.032, pad=0.02,
                             format=fmt) if label else None
     if cb is not None:
@@ -272,8 +268,7 @@ def clip_loss(fig, dpi: int = 150) -> int:
 
     mplot3d clips to its own frame, and that frame is the square inscribed in the rect
     passed to `add_axes`, not the rect: an object wider than tall comes out of it and is cut
-    IN THE MIDDLE OF THE CANVAS. A check on the ink at the figure border does not see it -- it
-    said "clean" for two rounds while the corners of the solid were really disappearing.
+    IN THE MIDDLE OF THE CANVAS. A check on the ink at the figure border does not see it.
     Here we draw twice, with and without `clip_on`, and count the pixels of difference.
     """
     import io
@@ -285,6 +280,7 @@ def clip_loss(fig, dpi: int = 150) -> int:
         buf.seek(0)
         return np.asarray(Image.open(buf).convert('RGB')).astype(int).sum(axis=2) < 720
 
+    # raster with clipping on, then off, and count the lost ink
     on = raster()
     toggled = []
     for ax in fig.axes:
@@ -306,25 +302,26 @@ def save(fig, stem: str, paper_name: str | None = None, crop_margin: int = 7) ->
     prints small. `pdfcrop` (TeX Live, already needed to compile the manuscript) does it
     without rasterising; if it is missing, the whole PDF is kept and this is stated.
 
-    `crop_margin` is in points and went from 3 to 7 on 2026-07-29: at 3 pt the panel
-    came practically to the edge of the image and, next to the original figures -- which
-    have white on all sides -- it read as CUT even when it was whole
-    (the user's remark on figure 3). 7 pt are the 0.1 inches of margin with which the canvas
-    is sized: PNG and PDF thus breathe equally. The margin is paid for in print
-    size, because `width=\\linewidth` scales the white too: that is why figure 3 has in
-    exchange blocks 15% larger.
+    `crop_margin` is in points, default 7: with less the panel comes practically to the edge
+    of the image and, next to the original figures -- which have white on all sides -- reads as
+    CUT even when it is whole. 7 pt are the 0.1 inches of margin with which the canvas is
+    sized: PNG and PDF thus breathe equally. The margin is paid for in print size, because
+    `width=\\linewidth` scales the white too.
     """
+    # stop if the 3D axes clip any ink
     lost = clip_loss(fig)
     if lost and '--force' not in sys.argv:
         sys.exit(f'{stem}: the axes clipping eats {lost} px of ink -- '
                  'the object leaves the square of the 3D box. Raise `pad` in '
                  'draw_solid_block or widen the rect. (--force to draw anyway)')
     print(f'  axes clipping: {lost} px lost' + ('  [IGNORED --force]' if lost else ''))
+    # write the vector PDF and the raster PNG
     OUT.mkdir(parents=True, exist_ok=True)
     pdf, png = OUT / f'{stem}.pdf', OUT / f'{stem}.png'
     fig.savefig(pdf)                     # vector: resolution stops being a quantity
     fig.savefig(png, dpi=600)            # 600 dpi raster for anyone who wants pixels
     plt.close(fig)
+    # crop the white margin around the PDF
     if shutil.which('pdfcrop'):
         cropped = OUT / f'{stem}_crop.pdf'
         subprocess.run(['pdfcrop', '--margins', str(crop_margin), str(pdf), str(cropped)],
@@ -333,10 +330,9 @@ def save(fig, stem: str, paper_name: str | None = None, crop_margin: int = 7) ->
             shutil.move(str(cropped), str(pdf))
     else:
         print('  (pdfcrop missing: PDF not cropped, the figure will print smaller)')
-    # ⚠️ The copy next to the manuscript is made ONLY if the manuscript is there. Before it was
-    # unconditional: in a composite-minply clone `ROOT.parent` is the directory ABOVE the clone,
-    # and the script wrote three PDFs into it, dirtying the filesystem of whoever runs it. Same
-    # class as the `parents[2]` defect fixed in the other three figure scripts.
+    # The copy next to the manuscript is made ONLY if the manuscript is there: in a
+    # composite-minply clone `ROOT.parent` is the directory ABOVE the clone, which is not ours
+    # to write into.
     if paper_name and (ROOT.parent / 'composite_opt.bib').is_file():
         shutil.copyfile(pdf, ROOT.parent / paper_name)
     elif paper_name:
@@ -348,6 +344,7 @@ def save(fig, stem: str, paper_name: str | None = None, crop_margin: int = 7) ->
 # ------------------------------------------------------------------------------- figures
 def fig_buckling(prov: dict):
     case = CASE_BUCK_LOADS
+    # solve the buckling deck with nodal displacements written
     deck = R.make_ccx_deck(SEQ, case).replace('*END STEP', '*NODE FILE\nU\n*END STEP')
     r = run_deck(deck, threads=1)                    # ccx<2.21 threaded buckling is wrong
     blf_dat = parse_first_eigenvalue(r['dat'], 'buckle')
@@ -355,13 +352,14 @@ def fig_buckling(prov: dict):
     if got is None:
         sys.exit('fig_buckling: no mode in the .frd -- ' + r['stdout'][-400:])
     blf, xy, U, mag = got
+    # record the provenance of the eigenvalue
     prov['buckling'] = {'case': CASE_BUCK_NAME, 'loads_N': case,
                         'blf_ccx_frd': round(blf, 4), 'blf_ccx_dat': round(blf_dat, 4),
                         'paper_ccx': PAPER_BLF, 'paper_abaqus': PAPER_BLF_ABQ,
                         'plane_nodes': int(len(xy)), 'seconds': r['seconds']}
-    # 2026-12-01, Solids proofs: in the buckling view the Z label, at 2.25 arrow lengths, sat on
-    # the edge of the panel and read as a label of the panel; and with a 7 pt margin the corner
-    # of the panel still looked cut by the frame (remark at the proof stage).
+    # In the buckling view the Z label sits at 1.45 arrow lengths (further out it lands on the
+    # edge of the panel and reads as a label of the panel), and the crop margin is 14 pt (at 7 pt
+    # the corner of the panel looks cut by the frame).
     fig, ax = mode_figure(xy, U, mag, z_label_r=1.45)
     save(fig, 'fig_ref_buckling', 'ref_buckling.pdf', crop_margin=14)
     return blf
@@ -369,6 +367,7 @@ def fig_buckling(prov: dict):
 
 def fig_frequency(prov: dict):
     from fe.reference_cases import make_freq_deck
+    # solve the modal deck with nodal displacements written
     deck = make_freq_deck(SEQ, nfreq=4).replace('*END STEP', '*NODE FILE\nU\n*END STEP')
     r = run_deck(deck, threads=1)
     f1_dat = parse_first_eigenvalue(r['dat'], 'freq')
@@ -376,14 +375,14 @@ def fig_frequency(prov: dict):
     if got is None:
         sys.exit('fig_frequency: no mode in the .frd -- ' + r['stdout'][-400:])
     _, xy, U, mag = got
+    # record the provenance of the frequency
     prov['frequency'] = {'f1_hz_ccx': round(f1_dat, 2), 'paper_ccx': PAPER_FREQ_HZ,
                          'paper_abaqus': PAPER_FREQ_ABQ, 'plane_nodes': int(len(xy)),
                          'seconds': r['seconds']}
     # the frequency annotated under the panel, where Abaqus prints it: it is our value
     # rounded to the decimal that the paper carries in tab:validation (628.0 Hz)
     # view calibrated on the original figure 2, which looks at the panel almost in true shape
-    # canvas 3.87 x 1.865: the measured footprint is 3.83 x 1.825 in (it was 4.1 x 1.95, and the mode
-    # overflowed by 0.02 in at the top and on the left)
+    # canvas 3.87 x 1.865: the measured footprint is 3.83 x 1.825 in, so the mode stays inside
     fig, ax = mode_figure(xy, U, mag, note=f'Freq = {f1_dat:8.2f}    (cycles/time)',
                           figsize=(3.87, 1.865), elev=A.ELEV_FREQ, azim=A.AZIM_FREQ,
                           rect=(0.0739, -0.3389, 1.1018, 1.6938), roll=A.ROLL_FREQ,
@@ -396,6 +395,7 @@ def fig_frequency(prov: dict):
 def fig_stress(prov: dict, quick: bool = False):
     """sigma_11 on the loaded surface and peak peel sigma_33 through the thickness, S1."""
     from fe.interlaminar import _parse_stress_grid
+    # solve the solid under the static load S1
     sload = R.STATIC_LOAD
     nx, ny = (10, 5) if quick else (20, 10)      # --quick: coarser IN-PLANE mesh
     deck, nx, ny, nz = make_solid_deck(SEQ, axial=sload['axial'], side=sload['side'],
@@ -405,10 +405,12 @@ def fig_stress(prov: dict, quick: bool = False):
     if not r['frd']:
         sys.exit('fig_stress: ccx produced no .frd -- ' + r['stdout'][-600:])
     sig = _parse_stress_grid(r['frd'], nx, ny, nz)            # (i,j,k,6): xx yy zz xy yz zx
+    # surface and peak peel fields on the plane grid
     X = np.linspace(0, R.LX, nx + 1)
     Y = np.linspace(0, R.LY, ny + 1)
     s11_surf = sig[:, :, nz, 0]                              # outer surface z=+h
     s33_peak = sig[:, :, :, 2].max(axis=2)                    # worst tensile peel over z
+    # record the provenance of the stress fields
     prov['stress'] = {
         'load_case': 'S1', 'loads_N': sload, 'nx': nx, 'ny': ny, 'nz': nz,
         'nodes': (nx + 1) * (ny + 1) * (nz + 1), 'quick': bool(quick),
@@ -425,38 +427,16 @@ def fig_stress(prov: dict, quick: bool = False):
     # The 3D axes OVERLAP on purpose (they are transparent): an axonometric view leaves
     # a lot of emptiness above and below the object, and without the overlap the two blocks
     # move so far apart that the page height taken by the figure grows.
-    # History of this canvas, so that the numbers are not touched by eye.
-    # It was 4.1 x 2.45 in while the real footprint is 4.27 x 2.735: the two blocks WENT OUT of the
-    # figure -- 22% of the upper side, 20% of the lower and 38% of the right one covered
-    # in ink, i.e. the corners of the solid were really truncated (the user's remark,
-    # 2026-07-29 morning). First round: canvas at 4.31 x 2.775, which contained them -- but by 0.017
-    # inches, and with `pdfcrop --margins 3` the solid came to the edge of the image. Next
-    # to the original figures, which have white on all sides, it still read as
-    # cut (the user's second remark, same day), and printed smaller than the originals.
-    # Second round: blocks +15% and a true white margin of 0.1 in, with `crop_margin=7 pt` in
-    # `save()` because pdfcrop does not eat it.
-    # Third round, the current one (user's request: taller figure, larger legend, blocks a touch
-    # smaller so the corners stay wide). Blocks
-    # brought back to +5%, legends from 4.2 to **5.6 pt**, and the two axes separated by **1.60 in**
-    # instead of 1.37: it is the separation that makes the HEIGHT grow, which at `width=\linewidth`
-    # is the only way to occupy more space at equal column. Width/height ratio
-    # from 1.55 to **1.40** (the original is 1.45), and the block occupies
-    # 74% of the width instead of 80% -- the original occupies 75%.
-    # The rects are NOT estimated: `fig3_candidate.py` (copy in
-    # review_meeting_2026-07-29/) computes them, measuring the ink on a fivefold canvas and centring
-    # each legend on its own block. If the view or the legend text size is changed, that is
-    # rerun and the numbers carried over, they are not adjusted by eye.
-    # Fourth round: **the rects are SQUARES, and this is not a detail**. mplot3d clips to the
-    # square inscribed in the rect (side = the shorter side), centred: the wide, low rects of the
-    # previous rounds did not widen anything, they moved the square, and the ends of the
-    # block -- projected 2.9% wider than the square -- were cut in the middle of the
-    # canvas. This is the cut the user saw and that the checks on the figure border
-    # could not find. Now `draw_solid_block(pad=0.10)` moves the camera away just enough
-    # for the block to fit (93.6% of the side, 3.2% of air on each side) and `save()`
-    # has the gate that counts the pixels lost by clipping: if it loses one, it stops.
-    # Numbers from `fig3_candidate.py` (copy in review_meeting_2026-07-29/): block
-    # 3.25 in wide -- another 11% less, as requested -- and the canvas grows in height
-    # (ratio 1.29 against the previous 1.40; the original is at 1.45).
+    # The rects are SQUARES, and this is not a detail: mplot3d clips to the square inscribed in
+    # the rect (side = the shorter side), centred, so a wide, low rect does not widen anything, it
+    # only moves the square and cuts the ends of the block in the middle of the canvas.
+    # `draw_solid_block(pad=0.10)` moves the camera away just enough for the block to fit (93.6% of
+    # the side, 3.2% of air on each side) and `save()` stops if clipping loses a single pixel.
+    # Legends are 5.6 pt; the block is 3.25 in wide; the canvas has a white margin of 0.1 in
+    # (`crop_margin=7 pt` in `save()`) and a width/height ratio of 1.29 (the original is 1.45).
+    # The rects are NOT estimated by eye: they come from a layout script (not in the bundle) that
+    # measures the ink on a fivefold canvas and centres each legend on its own block. If the view
+    # or the legend text size changes, the numbers are measured again, not adjusted by eye.
     figsize = (4.310, 3.340)
     fig = plt.figure(figsize=figsize)
     ax1 = fig.add_axes([0.1819, 0.2154, 0.8054, 1.0393], projection='3d')
@@ -466,6 +446,7 @@ def fig_stress(prov: dict, quick: bool = False):
     b2 = A.draw_solid_block(ax2, sig[..., 2], X, Y, Zc)
     A.legend_box(fig, 'S, S33 [MPa]', b2, xy=(0.0464, 0.0605), fmt='{:.1f}', fontsize=5.6)
     save(fig, 'fig_ref_stress', 'ref_stress.pdf')
+    # volume ranges of both fields
     prov['stress']['s11_volume_MPa'] = [round(float(sig[..., 0].min()), 1),
                                         round(float(sig[..., 0].max()), 1)]
     prov['stress']['s33_volume_MPa'] = [round(float(sig[..., 2].min()), 2),
@@ -474,11 +455,13 @@ def fig_stress(prov: dict, quick: bool = False):
 
 
 def main() -> None:
+    # parse the flags and seed the provenance record
     force = '--force' in sys.argv
     quick = '--quick' in sys.argv
     prov = {'laminate': '[0/90]_15s (60-ply symmetric cross-ply)', 'seq': SEQ,
             'solver': 'CalculiX', 'ccx_bin': CCX, 'note':
-            'replaces the three Abaqus views extracted from the co-author\'s .docx (172/186/189 dpi)'}
+            'the three views of the reference model (Figures 1-3), solved in CalculiX and drawn as vector PDF'}
+    # draw the three views
     print('(1/3) buckling, shell S8R')
     blf = fig_buckling(prov)
     print('(2/3) first frequency, same shell')
@@ -486,6 +469,7 @@ def main() -> None:
     print('(3/3) stresses on the C3D8I solid, static load S1')
     st = fig_stress(prov, quick=quick)
 
+    # canaries: compare with the values printed in the paper
     bad = []
     if not abs(blf - PAPER_BLF) <= TOL * PAPER_BLF:
         bad.append(f'BLF measured {blf:.4f} versus {PAPER_BLF} printed in the paper '
@@ -493,6 +477,7 @@ def main() -> None:
     if not abs(f1 - PAPER_FREQ_HZ) <= TOL * PAPER_FREQ_HZ:
         bad.append(f'f1 measured {f1:.2f} Hz versus {PAPER_FREQ_HZ} printed in the paper')
     prov['canaries'] = {'ok': not bad, 'failed': bad, 'tol': TOL}
+    # write the provenance JSON and the summary
     OUT.mkdir(parents=True, exist_ok=True)
     (OUT / 'fig_fe_views.json').write_text(json.dumps(prov, indent=1) + '\n')
     print(f'\nprovenance -> {(OUT / "fig_fe_views.json").relative_to(ROOT)}')

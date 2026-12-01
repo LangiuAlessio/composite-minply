@@ -17,12 +17,14 @@ M = get_material('canale2018')
 
 
 def mesh(a, b, nx, ny):
+    # corner and mid-side nodes of the quadratic grid
     ID, nodes, nid = {}, [], 1
     for I in range(2 * nx + 1):
         for J in range(2 * ny + 1):
             if I % 2 == 1 and J % 2 == 1:
                 continue
             ID[(I, J)] = nid; nodes.append((nid, I * a / (2 * nx), J * b / (2 * ny))); nid += 1
+    # eight-node elements
     elems = []
     for i in range(nx):
         for j in range(ny):
@@ -46,6 +48,7 @@ TIPLOAD = 'equal'          # 'consistent': the tip resultant spread with the qua
 
 
 def deck(half, a, b, nx, ny, t, supports='ss', Nx=0.0, Ny=0.0, Nxy=0.0, step='buckle', nmodes=2, Px=0.0, Py=0.0):
+    # nodes, elements, orientations and composite section
     ID, nodes, elems = mesh(a, b, nx, ny)
     seq = list(half) + list(half)[::-1]
     L = ['*HEADING', 'panel', '*NODE'] + [f'{n}, {x:.6f}, {y:.6f}, 0.0' for n, x, y in nodes]
@@ -58,6 +61,7 @@ def deck(half, a, b, nx, ny, t, supports='ss', Nx=0.0, Ny=0.0, Nxy=0.0, step='bu
     L += ['*MATERIAL, NAME=LAM', '*ELASTIC, TYPE=ENGINEERING CONSTANTS',
           f"{M['E1']},{M['E2']},{M['E3']},{M['nu12']},{M['nu13']},{M['nu23']},{M['G12']},{M['G13']}", f"{M['G23']},",
           '*DENSITY', f"{M['rho']:.3e},"]
+    # edge node sets
     X0 = _edge(ID, 'y', 0, 2 * ny); X1 = _edge(ID, 'y', 2 * nx, 2 * ny)
     Y0 = _edge(ID, 'x', 0, 2 * nx); Y1 = _edge(ID, 'x', 2 * ny, 2 * nx)
     allE = sorted(set(X0[0] + X1[0] + Y0[0] + Y1[0]))
@@ -76,6 +80,7 @@ def deck(half, a, b, nx, ny, t, supports='ss', Nx=0.0, Ny=0.0, Nxy=0.0, step='bu
     if step == 'buckle':
         L += ['*BUCKLE', str(nmodes), '*CLOAD']
         da, db = a / nx, b / ny                       # element edge lengths
+        # accumulate consistent nodal loads on the edges
         loads = {}
         def add(n, dof, f):
             loads[(n, dof)] = loads.get((n, dof), 0.0) + f
@@ -103,6 +108,7 @@ def deck(half, a, b, nx, ny, t, supports='ss', Nx=0.0, Ny=0.0, Nxy=0.0, step='bu
 def solve(text, timeout=600):
     d = tempfile.mkdtemp()
     try:
+        # run CalculiX in a scratch directory
         open(d + '/job.inp', 'w').write(text)
         r = subprocess.run([CCX, '-i', 'job'], cwd=d, capture_output=True, timeout=timeout,
                            env={**os.environ, 'OMP_NUM_THREADS': '1'})
@@ -113,7 +119,7 @@ def solve(text, timeout=600):
         shutil.rmtree(d, ignore_errors=True)
 
 
-# CalculiX *BUCKLE returns the buckling factors CLOSEST TO 1, not the smallest (measured 04/10/2026 on the A1 panel:
+# CalculiX *BUCKLE returns the buckling factors CLOSEST TO 1, not the smallest (measured on the A1 panel:
 # true factor 0.6755, returned 1.035 with 2 modes, 0.775 with 10, right only with 30; at load x4 wrong even with 30).
 # Factors above 1 come out right because then the smallest are also the closest to 1. So the load is pre-scaled by
 # kappa until the raw factor is >= 3, and the factor is reported times kappa (canary_buckle_scaling.py).
@@ -154,15 +160,18 @@ from relaxed_fe import rotated_C, PAIRS              # noqa: E402  (the validate
 
 def relaxed_deck(X, alpha, a, b, nx, ny, t, supports='ss', Nx=0.0, Ny=0.0, Nxy=0.0, step='buckle', nmodes=2, Px=0.0, Py=0.0):
     """deck() with ply k of the half-stack a mixture sum_theta X[k][theta] C(theta) (anisotropic, global axes)."""
+    # base deck with a placeholder laminate
     X = np.asarray(X, float); m = X.shape[0]
     base = deck([alpha[0]] * m, a, b, nx, ny, t, supports, Nx, Ny, Nxy, step, nmodes, Px, Py)
     head = base[:base.index('*ORIENTATION')]; tail = base[base.index('*NSET, NSET=EDGES'):]
+    # one anisotropic mixture material per ply
     Cs = [rotated_C(th) for th in alpha]; mats = []
     for k in range(m):
         Ck = sum(w * C for w, C in zip(X[k], Cs))
         vals = [f'{Ck[i, j]:.10g}' for i, j in PAIRS]
         mats += [f'*MATERIAL, NAME=L{k}', '*ELASTIC, TYPE=ANISO'] + [','.join(vals[s:s + 8]) + ',' for s in range(0, 21, 8)]
         mats += ['*DENSITY', f"{M['rho']:.3e},"]
+    # mirrored composite section over the mixture materials
     order = list(range(m)) + list(range(m))[::-1]
     sec = ['*SHELL SECTION, COMPOSITE, ELSET=EALL'] + [f'{t},,L{k}' for k in order]
     return head + '\n'.join(sec + mats) + '\n' + tail

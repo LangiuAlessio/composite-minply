@@ -1,4 +1,4 @@
-"""exp3b -- regenerate the C1 (pure axial) delivered design with Constraint 4 IMPOSED.
+"""exp3b -- the C1 (pure axial) delivered design with Constraint 4 IMPOSED.
 
 Why this script exists
 ----------------------
@@ -6,20 +6,18 @@ Why this script exists
 
     bf >= threshold AND sigma_x,sigma_y < 700 AND disp < 1.1 AND Q < 1
 
--- the FIRST NATURAL FREQUENCY IS ABSENT, although the manuscript states it as
-Constraint 4 (f1 > 600 Hz) in tab:optsummary, in prose and in the abstract. The
-pre-submission audit of 2026-07-20 recomputed f1 on the six delivered half-stacks and
-found the two C1 designs (46 plies, both orientation sets) at 590.8 / 590.2 Hz: both
-VIOLATE the constraint the paper declares, by 1.6%. C2 and C3 pass with margin.
+-- the FIRST NATURAL FREQUENCY IS ABSENT, although the manuscript states it as Constraint 4
+(f1 > 600 Hz) in tab:optsummary, in prose and in the abstract. On the six exp3 half-stacks the
+two C1 designs (46 plies, both orientation sets) sit at 590.8 / 590.2 Hz, 1.6% below the
+constraint; C2 and C3 pass with margin.
 
-Consequence: the published minimum for C1 is not a minimum of the stated problem. On the
-C1 sweep f1 crosses 600 Hz between 46 and 48 plies, so this script re-runs the delivered-
-design search at N=48 with the frequency gate in the feasibility test, for both
-orientation sets, at the SAME budget as exp3 (pop 40, 24 generations, best of seeds 1,2)
-so the C1 row stays methodologically comparable with the C2/C3 rows it sits beside.
+On the C1 sweep f1 crosses 600 Hz between 46 and 48 plies, so this script runs the delivered-
+design search at N=48 with the frequency gate in the feasibility test, for both orientation
+sets, at the SAME budget as exp3 (pop 40, 24 generations, best of seeds 1,2), so the C1 row
+stays methodologically comparable with the C2/C3 rows it sits beside.
 
 Difference from exp3, stated precisely: the GA objective is unchanged (maximise the
-buckling factor); the FEASIBILITY SCREEN now includes f1 > 600 Hz, and it is applied by
+buckling factor); the FEASIBILITY SCREEN includes f1 > 600 Hz, and it is applied by
 walking the final population from best to worst and taking the first design that clears
 every constraint, rather than taking the best-buckling design and checking it afterwards.
 
@@ -53,6 +51,7 @@ SCREEN_TOP = 12
 def ranked_population(case, n, alpha, pool, rng, pop=POP, gens=GENS):
     """ga_best's search, verbatim in its guided form, but returning the whole final
     population ranked by buckling factor instead of only its argmax."""
+    # build the initial guided population
     seeds = [[0], [45, -45], [0, 45, -45], None]
     P, tries = [], 0
     while len(P) < pop and tries < pop * 8:
@@ -63,6 +62,7 @@ def ranked_population(case, n, alpha, pool, rng, pop=POP, gens=GENS):
             P.append(s)
     if not P:
         return []
+    # evaluate, then evolve by elitism plus fresh guided children
     fits = pool.map(buckling_factor, [(p, case) for p in P])
     for _ in range(gens):
         ranked = [p for _, p in sorted(zip(fits, P), key=lambda t: -t[0])]
@@ -79,18 +79,18 @@ def ranked_population(case, n, alpha, pool, rng, pop=POP, gens=GENS):
 
 def full_screen(seq, bf, case):
     """Every constraint the manuscript declares, frequency included."""
+    # shell constraints and first frequency
     m = static_metrics((seq, STATIC_LOAD))
     row = dict(buckling=bf, sigma_x=m["sx"], sigma_y=m["sy"], disp_mm=m["disp"])
     row["shell_ok"] = (bf >= case["threshold"] and m["sx"] < SIGMA_MAX
                        and m["sy"] < SIGMA_MAX and m["disp"] < DISP_MAX)
     row["f1_Hz"] = first_freq(seq) if row["shell_ok"] else None
     row["freq_ok"] = bool(row["f1_Hz"] is not None and row["f1_Hz"] > FREQ_MIN)
-    # Same archetype fixed in exp3_minply_sequences.py on 26/08/2026, and the same remedy:
-    # a bare `except Exception: Q = None` made an interlaminar solve that NEVER RAN
-    # indistinguishable from one that ran and fails the constraint (both `Q: null,
-    # feasible: false`), and the walk over the population moved on to the next design or exited with
-    # "NO FEASIBLE DESIGN in the top 12" -- a plausible scientific result produced by a
-    # fault. This module is the generator of the published C1 row (48 plies).
+    # A failed interlaminar solve must not read as a design that fails the constraint (both
+    # would be `Q: null, feasible: false`): the walk would move on, or exit with "NO FEASIBLE
+    # DESIGN in the top 12" -- a plausible result produced by a fault. The error is recorded
+    # and re-raised unless the caller opts out, as in exp3_minply_sequences.py. This module
+    # generates the published C1 row (48 plies).
     row["Q"], row["delam_error"] = None, None
     if row["shell_ok"] and row["freq_ok"]:
         try:
@@ -111,6 +111,7 @@ def full_screen(seq, bf, case):
 
 
 def main() -> None:
+    # set up the pool and the output record
     case = CASES[CASE_NAME]
     nproc = int(os.environ.get("NPROC", "4"))
     pool = mp.get_context("fork").Pool(nproc)
@@ -118,6 +119,7 @@ def main() -> None:
     out = {"n_plies": N_PLIES, "case": CASE_NAME, "budget": {"pop": POP, "gens": GENS,
            "seeds": list(SEEDS)}, "freq_min_Hz": FREQ_MIN, "designs": {}}
 
+    # pool the ranked populations of all seeds for each alphabet
     for aname in ("set1", "set2"):
         alpha = ALPHABETS[aname]
         pooled = []
@@ -127,6 +129,7 @@ def main() -> None:
         print(f"[{aname}] best-buckling over both seeds: "
               f"{', '.join('%.4f' % bf for bf, _ in pooled[:5])}", flush=True)
 
+        # screen the ranked designs in order until one is feasible
         chosen, rejected, seen = None, [], set()
         for bf, seq in pooled:
             key = tuple(seq)
@@ -149,6 +152,7 @@ def main() -> None:
 
         out["designs"][aname] = {"chosen": chosen, "rejected": rejected}
 
+    # write the designs to JSON and print the chosen ones
     out["wall_s"] = round(time.time() - t0, 1)
     dest = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "data",
                         "exp3b_c1_freq_constrained.json")

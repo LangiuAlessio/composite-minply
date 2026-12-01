@@ -1,6 +1,6 @@
 """E4 (design questions G2/G7): how much the language shortens a heuristic search.
 
-Pre-registered in PREREG_E4_2026-09-28.md (+ amendment 1), committed before this script ran.
+Pre-registered in the E4 pre-registration of the companion work (not in this bundle), with amendment 1.
 Le Riche-Haftka closed-form buckling benchmark, symmetric laminates, N=48, Sigma4 and Sigma8,
 two load cases; four ways of handling the constraints inside the SAME genetic algorithm.
 Output: e4_runs.json (one record per run, with the trace of the best compliant value).
@@ -27,7 +27,7 @@ POP, ELITE, PMUT, BUDGET, SEEDS = 20, 2, 0.3, 2000, 30
 E1, E2, NU12, G12, TPLY = 125100.0, 7840.0, 0.3, 4600.0, 0.127
 A_LEN, B_LEN = 508.0, 127.0
 CASES = {'L1': (175.0, 43.75), 'L2': (100.0, 100.0)}
-PMAX = 5                                   # amendment 2: was 3
+PMAX = 5                                   # highest mode index p (amendment 2 of the pre-registration)
 ALPHAS = {'S4': SIGMA4, 'S8': SIGMA8}
 
 # ---- objective ------------------------------------------------------------------------
@@ -52,6 +52,7 @@ ZW = [(2.0 / 3.0) * ((_H2 - k * TPLY) ** 3 - (_H2 - (k + 1) * TPLY) ** 3) for k 
 
 
 def blf(h, Nx, Ny):
+    # bending stiffnesses of the half-stack
     D11 = D22 = D12 = D66 = 0.0
     for k, a in enumerate(h):
         q = QB[a]
@@ -60,6 +61,7 @@ def blf(h, Nx, Ny):
         D22 += q[1] * w
         D12 += q[2] * w
         D66 += q[3] * w
+    # minimum over the buckling modes
     best = float('inf')
     for p in range(1, PMAX + 1):          # modes up to 5, as in Le Riche's thesis (amendment 2)
         for q in range(1, PMAX + 1):
@@ -77,6 +79,7 @@ def compliant(h, sp):
 
 
 def violations(full, h, sp):
+    # adjacency and run-length violations
     v = 0
     for i in range(len(full) - 1):
         if adiff(full[i], full[i + 1]) > 45:
@@ -84,6 +87,7 @@ def violations(full, h, sp):
     for i in range(len(full) - 3):
         if full[i] == full[i + 1] == full[i + 2] == full[i + 3]:
             v += 1
+    # plies missing to the 10% rule and balance
     s = sp.zero()
     for a in h:
         s = sp.step(s, a)
@@ -134,6 +138,7 @@ def accept_counts(cnt, sp):
 
 # ---- the four arms ----------------------------------------------------------------------------
 def run(args):
+    # per-run setup
     arm, aname, case, seed, lam_med = args
     alpha = ALPHAS[aname]
     Nx, Ny = CASES[case]
@@ -189,18 +194,23 @@ def run(args):
     else:
         pop = [lang.sample(rng) for _ in range(POP)]
     stats['gen_time'] += time.perf_counter() - t0
+    # evaluate the initial population
     fit = [evaluate(h) for h in pop]
 
     def tour():
         i, j = rng.randrange(len(pop)), rng.randrange(len(pop))
         return pop[i] if fit[i] >= fit[j] else pop[j]
 
+    # generational loop until the budget is spent
     while stats['evals'] < BUDGET:
+        # carry the elite over
         order = sorted(range(len(pop)), key=lambda k: -fit[k])
         newp = [pop[k] for k in order[:ELITE]]
         newf = [fit[k] for k in order[:ELITE]]
+        # fill the generation with children
         while len(newp) < POP and stats['evals'] < BUDGET:
             p1, p2 = tour(), tour()
+            # build a child according to the arm
             t0 = time.perf_counter()
             if arm == 'PEN':
                 c = point_or_swap(onepoint(p1, p2))
@@ -225,6 +235,7 @@ def run(args):
                 if any(c == x for x in newp) or any(c == x for x in pop):
                     stats['clones'] += 1
                     c = lang.sample(rng)
+            # book the child and evaluate it
             stats['gen_time'] += time.perf_counter() - t0
             stats['children'] += 1
             newp.append(c)
@@ -235,9 +246,11 @@ def run(args):
 
 def lang_child(p1, p2, lang, auto, sp, rng, stats):
     """Admissible one-point cut (Proposition of the cut) + automaton-checked swap mutation."""
+    # prefix states and counters of both parents
     s1, s2 = auto.states(p1), auto.states(p2)
     c1, c2 = auto.counters(p1), auto.counters(p2)
     tot2 = c2[-1]
+    # admissible cut points
     cuts = []
     for i in range(1, M):                 # child = p1[:i] + p2[i:]
         if s1[i - 1] != s2[i - 1]:
@@ -247,12 +260,14 @@ def lang_child(p1, p2, lang, auto, sp, rng, stats):
             cnt[a] = cnt.get(a, 0) + k - c2[i - 1].get(a, 0)
         if accept_counts(cnt, sp):
             cuts.append(i)
+    # cut at a random admissible point, else draw afresh
     if cuts:
         stats['cuts_found'] += 1
         i = rng.choice(cuts)
         c = list(p1[:i]) + list(p2[i:])
     else:
         c = lang.sample(rng)
+    # swap mutation, kept only if readable
     if rng.random() < PMUT:
         for _ in range(20):
             i, j = rng.randrange(M), rng.randrange(M)
@@ -271,6 +286,7 @@ LANGS = {}
 
 def main():
     t_all = time.time()
+    # build the language of each alphabet
     for aname, alpha in ALPHAS.items():
         t0 = time.time()
         L = Language.build(Spec(alpha, N))
@@ -287,6 +303,7 @@ def main():
             vals = sorted(blf(h, Nx, Ny) for h in hs)
             lam_med[(aname, case)] = vals[len(vals) // 2]
             print(f'  lambda_med {aname} {case}: {lam_med[(aname, case)]:.4f}', flush=True)
+    # run every arm, block and seed in parallel
     arms = tuple(sys.argv[1].split(',')) if len(sys.argv) > 1 else ('PEN', 'REP', 'REJ', 'LANG')
     outname = sys.argv[2] if len(sys.argv) > 2 else 'e4_runs.json'
     jobs = [(arm, a, c, s, lam_med[(a, c)]) for a in ALPHAS for c in CASES
@@ -298,6 +315,7 @@ def main():
             res.append(r)
             if (k + 1) % 40 == 0:
                 print(f'  {k+1}/{len(jobs)} runs  ({time.time()-t_all:.0f}s)', flush=True)
+    # write the runs
     out = dict(meta=dict(N=N, POP=POP, ELITE=ELITE, PMUT=PMUT, BUDGET=BUDGET, SEEDS=SEEDS,
                          cases=CASES, lam_med={f'{a}|{c}': v for (a, c), v in lam_med.items()},
                          date='2026-09-28'), runs=res)

@@ -31,10 +31,12 @@ def _job(a):
 
 
 def evaluate(pool, X, alpha, case, grad):
+    # point and its forward-perturbed copies
     pts = [X]
     if grad:
         for i in range(X.size):
             Y = X.copy().ravel(); Y[i] += B.H; pts.append(Y.reshape(X.shape))
+    # solve every point in parallel
     v = pool.map(_job, [(p, alpha, case) for p in pts] + [(p, alpha, 'f1') for p in pts]); n = len(pts)
     lam = np.array([r for r in v[:n]]); fs = np.array([r[0] for r in v[n:]])
     if not grad:
@@ -43,6 +45,7 @@ def evaluate(pool, X, alpha, case, grad):
 
 
 def lp(lam, G, fs, gf, m, alpha, X0, delta, mu=0.0):
+    # linear constraints, frequency cut with margin, one row per eigenvalue
     Aeq, beq, Aub, bub, lo, hi = B.constraints(m, alpha, X0)
     n = X0.size
     A = [list(r) + [0.0] for r in Aub] + [list(-gf) + [0.0]]
@@ -50,6 +53,7 @@ def lp(lam, G, fs, gf, m, alpha, X0, delta, mu=0.0):
     for k in range(2):                                     # t - g_k.d <= lam_k
         A.append(list(-G[:, k]) + [1.0]); b.append(lam[k])
     E = [list(r) + [0.0] for r in Aeq]
+    # maximise t over the trust region
     bounds = [(max(l, -delta) if delta else l, min(h, delta) if delta else h) for l, h in zip(lo, hi)] + [(None, None)]
     r = linprog(np.r_[np.zeros(n), -1.0], A_ub=np.array(A), b_ub=b, A_eq=np.array(E), b_eq=beq,
                 bounds=bounds, method='highs')
@@ -57,21 +61,25 @@ def lp(lam, G, fs, gf, m, alpha, X0, delta, mu=0.0):
 
 
 def main():
+    # parse arguments and warm start
     args = [x for x in sys.argv[1:] if x != '--cuts']; B.CUTS = '--cuts' in sys.argv
     a, N, case = args[0], int(args[1]), args[2]; workers = int(args[3]) if len(args) > 3 else 9
     alpha, m = B.ALPHAS[a], N // 2
     out = HERE / f'lp_bound_fe2_{a}_N{N}_{case}{"_cuts" if B.CUTS else ""}.json'
     start = json.loads((HERE / f'lp_bound_fe_{a}_N{N}_{case}{"_cuts" if B.CUTS else ""}.json').read_text())
     X = np.array(start['X']); delta = 0.05; mu = 0.0                 # warm start from the stalled run
+    # sequential LP with a trust region and a frequency margin
     hist, LB, UB, t0 = [], -1.0, float('inf'), time.time()
     with Pool(workers) as pool:
         lam, fs, G, gf = evaluate(pool, X, alpha, case, True)
         for it in range(60):
+            # certificate and lower bound at the iterate
             _, ub = lp(lam, G, fs, gf, m, alpha, X, None)
             if ub is not None:
                 UB = min(UB, ub)
             if fs >= B.FMIN ** 2:
                 LB = max(LB, lam[0])
+            # trust-region step and record
             d, t = lp(lam, G, fs, gf, m, alpha, X, delta, mu)
             rec = dict(it=it, mu=mu, lam1=lam[0], lam2=lam[1], f1=float(np.sqrt(fs)), LB=LB, UB=UB, delta=delta,
                        t=round(time.time() - t0, 1))
@@ -79,6 +87,7 @@ def main():
             json.dump(dict(alpha=a, N=N, case=case, cuts=B.CUTS, LB=LB, UB=UB, hist=hist, X=X.tolist()), open(out, 'w'))
             if d is None or (LB > 0 and UB - LB < 1e-3 * LB) or delta < 1e-4 or it > 0 and mu > 1e5:
                 break
+            # accept the step, raise the margin or shrink the region
             Xn = np.clip(X + d.reshape(X.shape), 0, 1)
             lam_n, fs_n, _, _ = evaluate(pool, Xn, alpha, case, False)
             if fs_n >= B.FMIN ** 2 and lam_n[0] > lam[0] - 1e-9:

@@ -5,6 +5,7 @@ from scipy.stats import mannwhitneyu
 def perm_p(x, y, alt, n=20000, seed=1):
     def u(a, b): return mannwhitneyu(a, b, alternative=alt).statistic
     obs = u(x, y); pool = list(x) + list(y); nx = len(x); rng = random.Random(seed); ge = 0
+    # permutation distribution of the statistic
     for _ in range(n):
         rng.shuffle(pool); v = u(pool[:nx], pool[nx:])
         if alt == 'less': ge += v <= obs

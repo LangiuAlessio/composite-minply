@@ -34,6 +34,7 @@ def bf(h, case):
 
 def rerun(t):
     a, alpha, case, arm, seed, want = t
+    # bare arena on the uncalibrated language, with an objective that remembers the best laminate
     L = Language.build(Spec(alpha, N)); L.g = None
     ar = H.Arena.__new__(H.Arena)
     ar.alpha, ar.N, ar.m, ar.sp, ar.lang = list(alpha), N, N // 2, Spec(alpha, N), L
@@ -45,6 +46,7 @@ def rerun(t):
             seen['v'], seen['h'] = v, list(h)
         return v
     ar.obj = obj
+    # replay the run and check the value is reproduced
     s = H.run(ar, arm, seed, BUDGET)
     ok = abs(s['best'] - want) < 1e-6
     return dict(alpha=a, case=case, arm=arm, seed=seed, best=s['best'], reproduced=ok, half=seen['h'])
@@ -56,6 +58,7 @@ def screen(half, case):
     return {k: v for k, v in row.items()}
 
 if __name__ == '__main__':
+    # replay both targets, then screen the found and the delivered laminates
     with mp.get_context('fork').Pool(2) as pool:
         found = pool.map(rerun, TARGETS)
     out = {'found': [], 'delivered': []}
@@ -65,5 +68,6 @@ if __name__ == '__main__':
     for a, half in DELIVERED.items():
         d = dict(alpha=a, case='c1_axial', half=half, screen=screen(half, 'c1_axial'))
         out['delivered'].append(d); print(json.dumps(d), flush=True)
+    # write the results
     (HERE / 'recover_best.json').write_text(json.dumps(out, indent=1))
     print('done', flush=True)
