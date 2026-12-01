@@ -54,20 +54,20 @@ INVARIANT_TOL_PCT = 1.0      # beyond 1% the factor is no longer the same eigenv
 #: NB: the separation depends on the load case — under pure shear two layups can be closer
 #: together. For a different case, re-measure and pass `tol_pct`, do not keep this number on faith.
 LAYUP_TOL_PCT = 15.0
-LAYUP_CALIBRAZIONE = {"caso": "c1_axial", "N": 24, "sano_pct": 35.8, "col_chop_pct": 4.0}
+LAYUP_CALIBRAZIONE = {"case": "c1_axial", "N": 24, "healthy_pct": 35.8, "with_chop_pct": 4.0}
 
 
 @dataclass
 class Verdict:
-    """The outcome of the screen. `esito` in {ok, suspect, rejected}."""
-    esito: str
-    motivi: list = field(default_factory=list)
-    misure: dict = field(default_factory=dict)
+    """The outcome of the screen. `outcome` in {ok, suspect, rejected}."""
+    outcome: str
+    reasons: list = field(default_factory=list)
+    measurements: dict = field(default_factory=dict)
     by_construction: list = field(default_factory=list)
 
     @property
     def ok(self) -> bool:
-        return self.esito == "ok"
+        return self.outcome == "ok"
 
     def as_dict(self) -> dict:
         return asdict(self)
@@ -87,7 +87,7 @@ def check_layup_response(bf_a: float, bf_b: float, tol_pct: float = LAYUP_TOL_PC
     by tens.
     """
     if bf_a <= 0 or bf_b <= 0:
-        return "rejected", {"delta_pct": None, "nota": "un fattore non positivo: solve fallita"}
+        return "rejected", {"delta_pct": None, "note": "a non-positive factor: solve failed"}
     delta = abs(bf_a - bf_b) / max(abs(bf_a), abs(bf_b)) * 100
     esito = "ok" if delta > tol_pct else "rejected"
     return esito, {"bf_a": bf_a, "bf_b": bf_b, "delta_pct": round(delta, 4)}
@@ -101,13 +101,15 @@ def check_scale_invariant(pairs, tol_pct: float = INVARIANT_TOL_PCT) -> tuple:
     returned a different mode: these are failure modes 2 and 4, and the check is the same.
     """
     if len(pairs) < 2:
-        return "suspect", {"nota": "meno di due punti: l'invariante non e' verificabile"}
+        return "suspect", {"note": "fewer than two points: the invariant cannot be checked"}
     prodotti = [abs(f) * abs(blf) for f, blf in pairs]
     if any(p <= 0 for p in prodotti):
-        return "rejected", {"prodotti": prodotti, "nota": "prodotto non positivo: solve fallita"}
+        return "rejected", {"prodotti": prodotti, "note": "non-positive product: solve failed"}
     lo, hi = min(prodotti), max(prodotti)
     disp = (hi - lo) / lo * 100
     esito = "ok" if disp <= tol_pct else "rejected"
+    # The keys `prodotti` / `dispersione_pct` are kept as published: they are stored in
+    # solids/revision_2026-11/repeated_runs/feasibility_B.jsonl.
     return esito, {"prodotti": [round(p, 6) for p in prodotti],
                    "dispersione_pct": round(disp, 6)}
 
@@ -120,10 +122,10 @@ def check_coverage(letti: int, attesi: int) -> tuple:
     COUNT, and that is why this check exists in this form.
     """
     if attesi <= 0:
-        return "suspect", {"nota": "nessun nodo atteso: non c'e' niente da verificare"}
+        return "suspect", {"note": "no expected nodes: there is nothing to check"}
     frazione = letti / attesi
     esito = "ok" if letti == attesi else "rejected"
-    return esito, {"letti": letti, "attesi": attesi, "frazione": round(frazione, 6)}
+    return esito, {"read": letti, "expected": attesi, "fraction": round(frazione, 6)}
 
 
 def check_constraints(metriche: dict, limiti: dict) -> tuple:
@@ -138,14 +140,14 @@ def check_constraints(metriche: dict, limiti: dict) -> tuple:
         valore = metriche.get(nome)
         if valore is None or (isinstance(valore, float) and math.isnan(valore)):
             esito = _peggiore(esito, "suspect")
-            motivi.append(f"{nome}: non verificato")
+            motivi.append(f"{nome}: not verified")
             continue
-        verso = limite.get("verso", "max")
-        soglia = limite["soglia"]
+        verso = limite.get("direction", "max")
+        soglia = limite["threshold"]
         viola = valore > soglia if verso == "max" else valore < soglia
         if viola:
             esito = _peggiore(esito, "rejected")
-            motivi.append(f"{nome}: {valore:g} viola il limite ({verso} {soglia:g})")
+            motivi.append(f"{nome}: {valore:g} violates the limit ({verso} {soglia:g})")
     return esito, motivi
 
 
@@ -157,49 +159,49 @@ def screen(*, layup_pair=None, scale_pairs=None, coverage=None,
     verdict says what was looked at, not only what passed. A layer that returned `ok`
     for a design on which nothing was run would be worse than no layer.
     """
-    v = Verdict(esito="ok", by_construction=[
-        "free-edge singularity: il criterio di delaminazione e' mediato su una banda, non "
-        "puntuale; non e' un rilevatore a runtime ma una scelta di criterio"])
+    v = Verdict(outcome="ok", by_construction=[
+        "free-edge singularity: the delamination criterion is averaged over a band, not "
+        "pointwise; it is not a runtime detector but a choice of criterion"])
 
     if layup_pair is not None:
         e, m = check_layup_response(*layup_pair)
-        v.misure["layup_response"] = m
-        v.esito = _peggiore(v.esito, e)
+        v.measurements["layup_response"] = m
+        v.outcome = _peggiore(v.outcome, e)
         if e != "ok":
-            v.motivi.append("risposta al layup assente: fattore indipendente dal laminato "
-                            "(chop a materiale debole)")
+            v.reasons.append("layup response absent: factor independent of the laminate "
+                            "(weak-material chop)")
     else:
-        v.esito = _peggiore(v.esito, "suspect")
-        v.motivi.append("risposta al layup: NON verificata")
+        v.outcome = _peggiore(v.outcome, "suspect")
+        v.reasons.append("layup response: NOT verified")
 
     if scale_pairs is not None:
         e, m = check_scale_invariant(scale_pairs)
-        v.misure["scale_invariant"] = m
-        v.esito = _peggiore(v.esito, e)
+        v.measurements["scale_invariant"] = m
+        v.outcome = _peggiore(v.outcome, e)
         if e != "ok":
-            v.motivi.append("invariante di scala violato: il fattore non e' l'autovalore del "
-                            "problema posto, o il solutore ha cambiato modo")
+            v.reasons.append("scale invariant violated: the factor is not the eigenvalue of the "
+                            "posed problem, or the solver changed mode")
     else:
-        v.esito = _peggiore(v.esito, "suspect")
-        v.motivi.append("invariante di scala: NON verificato")
+        v.outcome = _peggiore(v.outcome, "suspect")
+        v.reasons.append("scale invariant: NOT verified")
 
     if coverage is not None:
         e, m = check_coverage(*coverage)
-        v.misure["coverage"] = m
-        v.esito = _peggiore(v.esito, e)
+        v.measurements["coverage"] = m
+        v.outcome = _peggiore(v.outcome, e)
         if e != "ok":
-            v.motivi.append("copertura incompleta: il lettore ha lasciato nodi non riempiti")
+            v.reasons.append("incomplete coverage: the reader left nodes unfilled")
     else:
-        v.esito = _peggiore(v.esito, "suspect")
-        v.motivi.append("copertura del campo: NON verificata")
+        v.outcome = _peggiore(v.outcome, "suspect")
+        v.reasons.append("field coverage: NOT verified")
 
     if metriche is not None and limiti:
         e, motivi = check_constraints(metriche, limiti)
-        v.misure["constraints"] = {"metriche": metriche, "limiti": limiti}
-        v.esito = _peggiore(v.esito, e)
-        v.motivi.extend(motivi)
+        v.measurements["constraints"] = {"metrics": metriche, "limits": limiti}
+        v.outcome = _peggiore(v.outcome, e)
+        v.reasons.extend(motivi)
     else:
-        v.esito = _peggiore(v.esito, "suspect")
-        v.motivi.append("vincoli fisici: NON verificati")
+        v.outcome = _peggiore(v.outcome, "suspect")
+        v.reasons.append("physical constraints: NOT verified")
 
     return v

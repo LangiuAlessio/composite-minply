@@ -3,7 +3,7 @@
 This bundle is the artefact of the paper
 
 > A. Langiu, F. Rubino, G. Canale, *Stacking-sequence design of aero-engine laminates with guaranteed
-> manufacturability*, submitted to *Solids* (MDPI), 2026.
+> manufacturability*, accepted in *Solids* (MDPI), 2026.
 
 It holds:
 
@@ -18,6 +18,8 @@ It holds:
   of review, with the verification layer inside the objective (campaigns B, D and E), the sensitivity of the
   delamination index to mesh and averaging band, and the frequency margin under mesh, material and ply-thickness
   changes (see *New in v1.2.0* below).
+- new in v1.2.1: everything in English (comments, messages, notes and keys of the records, pre-registrations),
+  neutral provenance notes, and the buckling view of the paper redrawn at the proof stage (see *New in v1.2.1* below).
 
 The toolchain and its validation were first prepared for a separate manuscript, which was not published:
 that material has been merged into the Solids paper, which is the reference for everything in this bundle.
@@ -74,6 +76,22 @@ ccx -v                                    # must print 2.21 -- see "Solver versi
 The scripts of `solids/` need, besides numpy and scipy, matplotlib for the convergence figure and a C++17
 compiler for the C++ table of campaign E (`solids/lamtable/`, see "The Solids campaigns" below).
 
+## New in v1.2.1: English throughout, proof-stage figure
+
+No result changes: every number in the records and in the paper is the same as in v1.2.0.
+
+- **English throughout.** Printed messages, exit messages and the notes stored in `data/*.json` are now in
+  English. Italian keys of the records written by `fe/verification.py`, `exp30` and `exp31` are renamed in
+  the code, in every reader and in the stored records together (for example `esito` -> `outcome`, `nota` ->
+  `note`), so no rerun is needed; `prodotti` and `dispersione_pct` are kept because thousands of stored runs
+  carry them. The pre-registrations in `solids/` are English translations of the text of v1.2.0 (see
+  `solids/PREREG_ORIGINALS.md`).
+- **Provenance notes.** Notes on where earlier figures, decks and reference values came from are worded
+  neutrally: the Abaqus reference values are the authors', and the deck that is not distributed here
+  belongs to the earlier design study.
+- **Buckling view (Figure 3 of the paper).** `figures/fig_fe_views.py` draws it with a wider margin and the
+  Z label next to its arrow (`z_label_r`, `crop_margin=14`); same model, same buckling factor (3.7068).
+
 ## New in v1.2.0: the revision runs
 
 In round 1 of review the campaigns B, D and E were **repeated with the scale invariant inside the objective**:
@@ -108,9 +126,8 @@ The table generators `b_analysis.py`, `cf_analysis.py`, `make_tab_hb4.py`, `make
 header, stacking sequences in run notation, a colour-blind-safe palette with one marker per family): every number
 of their artefacts is the same as in v1.1.0.
 
-Comments and docstrings of every script are in English since v1.2.0 (code, string literals and printed messages
-unchanged, so every output is the same). The pre-registrations stay in Italian, as registered, and so do some
-messages that the scripts print or write into their records.
+Comments and docstrings of every script are in English since v1.2.0; printed messages, the notes and keys of
+the records and the pre-registrations are in English since v1.2.1 (see *New in v1.2.1*).
 
 `d_analysis.py` and `e_analysis.py` run **without** `REV_RUNS` reproduce the analysis of v1.1.0 (with its
 declared after-the-fact correction) into `tab_d_2026-10.tex`, `tab_e_2026-10.tex` and `OUTPUT_D_2026-10-03.txt`,
@@ -353,7 +370,7 @@ material data and the optimiser settings, and are read from the manuscript, not 
 Both modal rows of the validation table are reproducible from this bundle: the quasi-isotropic one by
 `exp29_modal_cross_solver.py` (ccx re-run here, Abaqus result file distributed as
 `data/exp29_abaqus_freq661.dat`) and the cross-ply anchor by `exp2`. Until 2026-08-26 the table carried
-a third row, 41.96/41.91 Hz, measured on a 928-node crop of a coauthor's Abaqus model that is not part
+a third row, 41.96/41.91 Hz, measured on a 928-node crop of an Abaqus model of the earlier design study that is not part
 of this bundle: it was the one row no reader could recompute, and it has been replaced rather than kept.
 
 Run any script of the toolchain from the repository root so the `fe` and `optimisers` packages are
@@ -388,7 +405,7 @@ laminate is the half followed by its mirror.
 
 | Script | Reproduces | Needs ccx |
 |--------|------------|-----------|
-| `experiments/exp1_abaqus_validation.py` | ccx-vs-Abaqus validation deck (Abaqus side is the coauthor's reference) | yes |
+| `experiments/exp1_abaqus_validation.py` | ccx-vs-Abaqus validation deck (Abaqus side is the authors' reference) | yes |
 | `experiments/exp2_crossply_baseline.py` | 60-ply cross-ply baseline vs the Abaqus reference | yes |
 | `experiments/exp3_minply_sequences.py`  | the six delivered minimum-ply stacking sequences (the delivered-designs table) | yes |
 | `experiments/exp4_optimiser_comparison.py` | 30-seed GA/ACO/PSO comparison + restricted-vs-extended alphabet | yes |
@@ -413,14 +430,14 @@ CalculiX version (2.23 vs 2.21); the core results reproduce exactly.
 
 ### What cannot run from a clean clone
 
-One step needs `decks/Composite_buckling_3.inp`, the Abaqus deck of the industrial reference case, which
-is not versioned in this repository (it is the coauthor's model): `exp15_panelA_weakchop`, panel (A) of
+One step needs `decks/Composite_buckling_3.inp`, the Abaqus deck of the earlier design study, which
+is not versioned in this repository: `exp15_panelA_weakchop`, panel (A) of
 the pitfalls figure. `reproduce.sh` reports it as SKIPPED and carries on with the rest; set `REF_DECK` to
 point at your own copy to run it. Panel (B), `exp13_solid_buckling_spurious`, builds its own deck and
 runs from a clean clone. Everything else in `quick` runs from what is in this repository.
 
 The Abaqus side of any cross-solver comparison is likewise not reproducible here: Abaqus is commercial,
-and its numbers are the coauthor's reference runs, quoted in `VALIDATION.md` with their provenance.
+and its numbers are the authors' reference runs, quoted in `VALIDATION.md` with their provenance.
 
 ## Provenance of artefacts that are NOT regenerated by this bundle
 
@@ -474,7 +491,7 @@ DOI --- it always resolves to the latest version; cite this one). `CITATION.cff`
 If you use this bundle, please cite the paper:
 
 > A. Langiu, F. Rubino, G. Canale, *Stacking-sequence design of aero-engine laminates with guaranteed
-> manufacturability*, submitted to *Solids* (MDPI), 2026.
+> manufacturability*, accepted in *Solids* (MDPI), 2026.
 
 If you use the exact operations on the language of admissible laminates, please cite also the article
 arXiv:2610.23146 (*Counting and Sampling Manufacturable Stacking Sequences*) and its code,

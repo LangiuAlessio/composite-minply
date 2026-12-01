@@ -45,7 +45,7 @@
  ],
  "figure_case": "campaign_S1",
  "ccx": "/usr/bin/ccx",
- "note": "Due casi di carico dal 26/08/2026: demo_compression e' quello storico di questo modulo, campaign_S1 e' il carico della campagna ed e' quello su cui poggiano il pannello (C) e la frase del manoscritto. Sotto compressione il peel mediato e' identicamente zero (la media di banda e' presa in parte positiva e li' la sigma_zz media e' compressiva), quindi il contrasto peel-contro-peel non e' dimostrabile su quel caso.",
+ "note": "Two load cases since 26/08/2026: demo_compression is the historical one of this module, campaign_S1 is the load of the campaign and the one on which panel (C) and the sentence of the manuscript rest. Under compression the averaged peel is identically zero (the band average is taken as its positive part, and there the mean sigma_zz is compressive), so the peel-versus-peel contrast cannot be demonstrated on that case.",
  "axial": 10000.0,
  "side": 3000.0,
  "rows": [

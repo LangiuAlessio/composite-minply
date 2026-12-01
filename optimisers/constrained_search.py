@@ -363,7 +363,7 @@ def _solver_failed(msg: str, exc: Exception | None = None):
     """A solver failure: count it, say so at ERROR level (which the console sees), and raise it."""
     global SOLVER_FAILURES
     SOLVER_FAILURES += 1
-    log.error("buckling eval: %s -- NON e' un candidato pessimo, e' un guasto del solutore", msg)
+    log.error("buckling eval: %s -- it is NOT a very bad candidate, it is a solver failure", msg)
     if _ALLOW_SENTINEL:
         return -1.0
     raise SolverFailure(msg) from exc
@@ -380,18 +380,18 @@ def buckling_factor(args):
         if r.returncode != 0:
             return _solver_failed("ccx exit code %d" % r.returncode)
         if not os.path.exists(d + "/job.dat"):
-            return _solver_failed("ccx non ha scritto job.dat")
+            return _solver_failed("ccx did not write job.dat")
         dat = open(d + "/job.dat").read()
         f = re.findall(r"^\s*1\s+([\d.E+\-]+)\s*$", dat, re.M)
         if not f:
-            return _solver_failed("nessun autovalore nel .dat (%d byte)" % len(dat))
+            return _solver_failed("no eigenvalue in the .dat (%d bytes)" % len(dat))
         return float(f[0])
     except subprocess.TimeoutExpired as e:
-        return _solver_failed("ccx timed out (>120s) su un candidato", e)
+        return _solver_failed("ccx timed out (>120s) on a candidate", e)
     except SolverFailure:
         raise
     except Exception as e:
-        return _solver_failed("eval fallita (%s)" % e, e)
+        return _solver_failed("eval failed (%s)" % e, e)
     finally:
         shutil.rmtree(d, ignore_errors=True)
 
@@ -413,7 +413,7 @@ def _delam_Q(seq, sload):
     from fe.interlaminar import interlaminar
     il = interlaminar(seq, axial=sload["axial"], side=sload["side"], nx=20, ny=10)
     if "error" in il or il.get("Q") is None:
-        raise SolverFailure("delamination solve fallita: %s"
+        raise SolverFailure("delamination solve failed: %s"
                             % {k: v for k, v in il.items() if k != "log"})
     return il["Q"]
 
@@ -480,8 +480,8 @@ def static_metrics(args):
         # finite disp and ALL the stress metrics at 0.0 MPa, and the gate
         # `sx <= SIGMA_MAX and sy <= SIGMA_MAX` passed. Now a missing block = violated constraints.
         if nstress == 0:
-            log.error("static eval: nessuna riga nel blocco STRESS (frd di %d byte) -- "
-                      "vincoli di resistenza trattati come VIOLATI, non come soddisfatti",
+            log.error("static eval: no rows in the STRESS block (frd of %d bytes) -- "
+                      "strength constraints treated as VIOLATED, not as satisfied",
                       len(frd))
             return _violated()
         # AVERAGED peel criterion: interlaminar SZZ is SINGULAR at free edges, so a point

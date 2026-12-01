@@ -82,8 +82,8 @@ def recover(nx, ny, smooth_physical=False):
 
 if __name__ == '__main__':
     phys = '--physical' in sys.argv
-    print(f"smoothing a larghezza fisica costante: {phys}")
-    print(f"{'mesh':>9} {'w':>2} {'jband':>5} {'bc_all':>9} {'bc_interno':>11} {'bc_bordo':>9} "
+    print(f"smoothing at constant physical width: {phys}")
+    print(f"{'mesh':>9} {'w':>2} {'jband':>5} {'bc_all':>9} {'bc_interior':>11} {'bc_edge':>9} "
           f"{'argmax j':>8} {'|sxx|max':>9} {'bc/|sxx|':>9}")
     for nx, ny in [(10, 6), (20, 10), (30, 16), (40, 20)]:
         r = recover(nx, ny, phys)

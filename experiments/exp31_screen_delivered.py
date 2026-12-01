@@ -36,8 +36,8 @@ from experiments.exp27_delivered_Q_recheck import _delivered            # noqa: 
 
 DATA = Path(__file__).resolve().parents[1] / 'data'
 OUT = DATA / 'exp31_screen_delivered.json'
-LIMITI = {'disp': {'soglia': DISP_MAX}, 'sx': {'soglia': SIGMA_MAX},
-          'sy': {'soglia': SIGMA_MAX}, 'Q': {'soglia': 1.0}}
+LIMITI = {'disp': {'threshold': DISP_MAX}, 'sx': {'threshold': SIGMA_MAX},
+          'sy': {'threshold': SIGMA_MAX}, 'Q': {'threshold': 1.0}}
 CASO = {'c1_axial': 'c1_axial', 'c2_side': 'c2_side', 'c3_combo': 'c3_combo'}
 
 
@@ -49,7 +49,7 @@ def main() -> None:
     # by the designs. Measured here and passed to all six, because it is the same model that produces them.
     layup = (buckling_factor(([0] * 24, CASES['c1_axial'])),
              buckling_factor(([90] * 24, CASES['c1_axial'])))
-    print(f"risposta al layup del modello: [0]_24 {layup[0]:.4f} contro [90]_24 {layup[1]:.4f}\n")
+    print(f"layup response of the model: [0]_24 {layup[0]:.4f} versus [90]_24 {layup[1]:.4f}\n")
 
     q_ric = {(r['alphabet'], r['case']): r['Q_recomputed']
              for r in json.loads((DATA / 'exp27_delivered_Q_recheck.json').read_text())['rows']}
@@ -75,29 +75,29 @@ def main() -> None:
             v = screen(layup_pair=layup, scale_pairs=coppie, coverage=(attesi, attesi),
                        metriche=metriche, limiti=LIMITI)
             righe.append({'alphabet': alfabeto, 'case': nome, 'n_plies': d['n_plies'],
-                          'verdetto': v.esito, 'motivi': v.motivi,
-                          'dispersione_invariante_pct': v.misure['scale_invariant'].get(
+                          'verdict': v.outcome, 'reasons': v.reasons,
+                          'invariant_dispersion_pct': v.measurements['scale_invariant'].get(
                               'dispersione_pct'),
-                          'misure': v.misure})
-            print(f"{alfabeto}/{nome} N={d['n_plies']}: {v.esito:8s} "
-                  f"invariante {v.misure['scale_invariant'].get('dispersione_pct')}%"
-                  + (f"  motivi: {v.motivi}" if v.motivi else ""))
+                          'measurements': v.measurements})
+            print(f"{alfabeto}/{nome} N={d['n_plies']}: {v.outcome:8s} "
+                  f"invariant {v.measurements['scale_invariant'].get('dispersione_pct')}%"
+                  + (f"  reasons: {v.reasons}" if v.reasons else ""))
 
     esiti = {}
     for r in righe:
-        esiti[r['verdetto']] = esiti.get(r['verdetto'], 0) + 1
-    peggiore = max(r['dispersione_invariante_pct'] or 0 for r in righe)
-    print(f"\nverdetti: {esiti} | dispersione peggiore dell'invariante: {peggiore}%")
+        esiti[r['verdict']] = esiti.get(r['verdict'], 0) + 1
+    peggiore = max(r['invariant_dispersion_pct'] or 0 for r in righe)
+    print(f"\nverdicts: {esiti} | worst dispersion of the invariant: {peggiore}%")
     OUT.write_text(json.dumps({
-        'nota': 'Verdetto dello screen deterministico sui sei design consegnati. La risposta al '
-                'layup e un controllo sul MODELLO, misurata una volta e valida per tutti e sei.',
-        'layup_response_modello': {'bf_0_24': layup[0], 'bf_90_24': layup[1]},
-        'ccx': resolved(), 'limiti': LIMITI, 'esiti': esiti,
-        'dispersione_invariante_peggiore_pct': peggiore, 'rows': righe}, indent=1) + '\n')
+        'note': 'Verdict of the deterministic screen on the six delivered designs. The layup '
+                'response is a check on the MODEL, measured once and valid for all six.',
+        'model_layup_response': {'bf_0_24': layup[0], 'bf_90_24': layup[1]},
+        'ccx': resolved(), 'limits': LIMITI, 'outcomes': esiti,
+        'worst_invariant_dispersion_pct': peggiore, 'rows': righe}, indent=1) + '\n')
     print(f'-> {OUT}')
-    if any(r['verdetto'] == 'rejected' for r in righe):
-        sys.exit('exp31: un design CONSEGNATO e stato respinto dallo screen: il paper non puo '
-                 'consegnarlo finche non e capito')
+    if any(r['verdict'] == 'rejected' for r in righe):
+        sys.exit('exp31: a DELIVERED design was rejected by the screen: the paper cannot '
+                 'deliver it until it is understood')
 
 
 if __name__ == '__main__':

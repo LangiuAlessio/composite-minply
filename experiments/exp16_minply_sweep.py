@@ -67,8 +67,8 @@ def sweep_point(case_name: str, n: int, pool) -> dict:
     vals = [r["buckling"] for r in per_seed if r["buckling"] > 0]
     n_excluded = len(per_seed) - len(vals)
     if n_excluded:
-        print(f"  !! N={n}: {n_excluded}/{len(per_seed)} seed esclusi dalle statistiche "
-              f"(buckling <= 0): la media NON e' su {len(per_seed)} seed", flush=True)
+        print(f"  !! N={n}: {n_excluded}/{len(per_seed)} seeds excluded from the statistics "
+              f"(buckling <= 0): the mean is NOT over {len(per_seed)} seeds", flush=True)
     return {
         "n_plies": n,
         "n_seeds_used": len(vals),

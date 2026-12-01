@@ -64,7 +64,7 @@ def main() -> None:
             r = interlaminar(seq, axial=STATIC_LOAD['axial'], side=STATIC_LOAD['side'],
                              nx=20, ny=10)
             if 'error' in r:
-                print(f"{alpha_name}/{case_name}: SOLVE FALLITA {r}", flush=True)
+                print(f"{alpha_name}/{case_name}: SOLVE FAILED {r}", flush=True)
                 rows.append({'alphabet': alpha_name, 'case': case_name, 'error': r.get('error')})
                 continue
             q_old, q_new = d.get('Q'), r['Q']
@@ -78,13 +78,13 @@ def main() -> None:
                   f"{alpha_name}/{case_name}: Q -> {q_new:.6g}", flush=True)
     verdict = all(r.get('still_feasible') for r in rows if 'Q_recomputed' in r)
     OUT.write_text(json.dumps({
-        'note': 'Q ricalcolato col parser .frd corretto (audit F1, 2026-08-26); la ricerca '
-                'NON e stata rifatta, solo il vincolo dei sei design consegnati. C1 viene da '
-                'exp3b (48 ply, vincolo di frequenza imposto), non dai 46 ply di exp3.',
+        'note': 'Q recomputed with the corrected .frd parser (audit F1, 2026-08-26); the search '
+                'was NOT redone, only the constraint of the six delivered designs. C1 comes from '
+                'exp3b (48 plies, frequency constraint imposed), not from the 46 plies of exp3.',
         'loads': STATIC_LOAD, 'mesh': {'nx': 20, 'ny': 10},
         'ccx': __import__('fe.ccx_bin', fromlist=['resolved']).resolved(),
         'all_still_feasible': verdict, 'rows': rows}, indent=1) + '\n')
-    print(f"\nTutti ancora ammissibili (Q<1): {verdict}\n-> {OUT}")
+    print(f"\nAll still feasible (Q<1): {verdict}\n-> {OUT}")
 
 
 if __name__ == '__main__':

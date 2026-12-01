@@ -31,4 +31,4 @@ def resolved() -> str:
     This is what must be recorded as provenance in the JSON files, not the requested name: if the name
     does not resolve, the field says so instead of implying a binary that is not there.
     """
-    return shutil.which(CCX) or f"{CCX} (NON TROVATO sul PATH)"
+    return shutil.which(CCX) or f"{CCX} (NOT FOUND on PATH)"

@@ -100,69 +100,69 @@ def scaling(label, fn):
     print(f"\n  {label}")
     for r in rows:
         print(f"    axial {r['axial']:>8.0f}: BF = {r['bf']}")
-    print(f"    variazione del BF sul range di carico (1000x): {bf_spread:8.2f}%")
-    print(f"    dispersione dell'invariante BF*|carico|:       {spread:8.2f}%")
+    print(f"    variation of the BF over the load range (1000x): {bf_spread:8.2f}%")
+    print(f"    dispersion of the invariant BF*|load|:           {spread:8.2f}%")
     return {'rows': rows, 'bf_spread_pct': bf_spread, 'invariant_spread_pct': spread}
 
 
 def main() -> None:
     res = {}
 
-    print('=== CANARINO 1 — controllo positivo: i modelli SANI devono scalare col carico ===')
+    print('=== CANARY 1 — positive control: the HEALTHY models must scale with the load ===')
     res['shell_full'] = scaling(
-        'guscio S8R validato, 60 ply (sano)',
+        'validated S8R shell, 60 plies (healthy)',
         lambda ax: R.buckling_factor((FULL, dict(axial=ax, side=0.0, torsion=0.0))))
     res['solid_full'] = scaling(
-        'solido C3D8I pieno, 60 ply (sano: exp12 lo da\' a 0.83x del guscio)',
+        'full C3D8I solid, 60 plies (healthy: exp12 puts it at 0.83x the shell)',
         lambda ax: solid_buckling_factor(FULL, axial=ax, side=0.0))
     for k in ('shell_full', 'solid_full'):
         if not (res[k]['invariant_spread_pct'] < 1.0):
-            sys.exit(f"exp13: il controllo positivo '{k}' NON scala col carico "
-                     f"({res[k]['invariant_spread_pct']:.2f}%): e' la misura a essere rotta, "
-                     f"non il crop -- verdetto non emesso")
-    print('\n  -> i due modelli sani scalano entro l\'1%: la misura e\' buona.')
+            sys.exit(f"exp13: the positive control '{k}' does NOT scale with the load "
+                     f"({res[k]['invariant_spread_pct']:.2f}%): it is the measurement that is broken, "
+                     f"not the crop -- no verdict issued")
+    print('\n  -> the two healthy models scale within 1%: the measurement is sound.')
 
-    print('\n=== CANARINO 2 — il riferimento Abaqus e\' fisicamente sano? ===')
+    print('\n=== CANARY 2 — is the Abaqus reference physically sound? ===')
     bf_full = R.buckling_factor((FULL, dict(axial=-1000.0, side=0.0, torsion=0.0)))
     expected = bf_full * (0.3 / 6.0) ** 3
     factor = ABAQUS_CROP_BF / expected
-    print(f"  pannello pieno 6.0 mm: BF {bf_full:.4f};  scaling t^3 a 0.3 mm -> atteso {expected:.5f}")
-    print(f"  Abaqus sul crop: {ABAQUS_CROP_BF}  ->  fattore {factor:.2f} dall'atteso")
+    print(f"  full panel 6.0 mm: BF {bf_full:.4f};  t^3 scaling to 0.3 mm -> expected {expected:.5f}")
+    print(f"  Abaqus on the crop: {ABAQUS_CROP_BF}  ->  factor {factor:.2f} from the expected")
     if not (0.1 < factor < 10.0):
-        sys.exit(f"exp13: il valore Abaqus non e' compatibile con lo scaling t^3 "
-                 f"(fattore {factor:.1f}): non e' lui il riferimento sano, confronto senza verso")
+        sys.exit(f"exp13: the Abaqus value is not compatible with t^3 scaling "
+                 f"(factor {factor:.1f}): it is not the healthy reference, the comparison has no direction")
     res['abaqus_sanity'] = {'bf_full_6mm': bf_full, 't3_expected': expected,
                             'abaqus_crop': ABAQUS_CROP_BF, 'factor_from_expected': factor}
 
-    print(f"\n=== TEST DECISIVO — il crop a 3 ply (0.3 mm), il deck del 298x ===")
+    print(f"\n=== DECISIVE TEST — the 3-ply crop (0.3 mm), the deck of the 298x ===")
     res['solid_crop3'] = scaling(
-        'solido C3D8I crop 3 ply (0.3 mm)',
+        'C3D8I solid, 3-ply crop (0.3 mm)',
         lambda ax: solid_buckling_factor(CROP3, axial=ax, side=0.0))
 
-    print('\n=== TEST DI CONTORNO — raffinamento nello spessore a SPESSORE COSTANTE ===')
-    print('  (il locking si rilassa raffinando; un autovalore spurio no)')
+    print('\n=== SIDE TEST — through-thickness refinement at CONSTANT THICKNESS ===')
+    print('  (locking relaxes under refinement; a spurious eigenvalue does not)')
     refine = []
     for k in (1, 2, 4):
         seq = [a for a in CROP3 for _ in range(k)]
         bf = solid_buckling_factor(seq, axial=-1000.0, side=0.0, ply_t=PLY_T / k)
         refine.append({'elements_per_ply': k, 'nz': len(seq), 'bf': bf})
-        print(f"    {k} elem/ply (nz={len(seq)}, spessore 0.3 mm): BF = {bf}")
+        print(f"    {k} elem/ply (nz={len(seq)}, thickness 0.3 mm): BF = {bf}")
     res['through_thickness_refinement'] = refine
 
-    print('\n=== TEST DI CONTORNO — i primi autovalori del crop (c\'e\' un grappolo a ~1.0?) ===')
+    print('\n=== SIDE TEST — the first eigenvalues of the crop (is there a cluster at ~1.0?) ===')
     spec = all_factors(CROP3, -1000.0, nbuck=10)
     print(f"    {[round(v, 4) for v in spec[:10]]}")
     res['crop_spectrum'] = spec
 
     # --- verdict --------------------------------------------------------------------
     crop_spread = res['solid_crop3']['invariant_spread_pct']
-    print('\n=== VERDETTO ===')
-    print(f"  dispersione dell'invariante BF*|carico|:")
-    print(f"    guscio sano  {res['shell_full']['invariant_spread_pct']:12.2f}%")
-    print(f"    solido sano  {res['solid_full']['invariant_spread_pct']:12.2f}%")
-    print(f"    crop 3 ply   {crop_spread:12.2f}%   <-- il deck del 298x")
-    print(f"  (il carico varia di 1000x; il BF del crop varia solo del "
-          f"{res['solid_crop3']['bf_spread_pct']:.1f}%, cioe' e' quasi invariante)")
+    print('\n=== VERDICT ===')
+    print(f"  dispersion of the invariant BF*|load|:")
+    print(f"    healthy shell  {res['shell_full']['invariant_spread_pct']:12.2f}%")
+    print(f"    healthy solid  {res['solid_full']['invariant_spread_pct']:12.2f}%")
+    print(f"    3-ply crop     {crop_spread:12.2f}%   <-- the deck of the 298x")
+    print(f"  (the load varies by 1000x; the BF of the crop varies by only "
+          f"{res['solid_crop3']['bf_spread_pct']:.1f}%, i.e. it is almost invariant)")
     # Gate deliberately written in NEGATED form: `nan > GATE` is False, so with the
     # direct form a completely failed crop measurement (all solid_buckling_factor
     # None -> spread NaN) fell on the 'locking' branch, i.e. it emitted FROM ZERO DATA exactly
@@ -170,29 +170,29 @@ def main() -> None:
     # falls on the 'spurious'/error side, as the canary at the top of the file already does.
     if not (crop_spread <= INVARIANCE_GATE):
         verdict = 'spurious'
-        print(f"  > {INVARIANCE_GATE:.0f}%: il numero NON e' l'autovalore del problema posto. Un")
-        print(f"  autovalore di buckling lineare DEVE scalare come 1/|carico|; questo resta")
-        print(f"  inchiodato a ~1.0. -> AUTOVALORE SPURIO, la stessa patologia del pannello (A).")
-        print(f"  -> la causa dichiarata nel paper ('element-type mis-prediction', locking del")
-        print(f"     C3D8I) NON e' sostenuta: il fatto regge (il solido non e' affidabile per il")
-        print(f"     buckling, si usa il guscio), la spiegazione no.")
+        print(f"  > {INVARIANCE_GATE:.0f}%: the number is NOT the eigenvalue of the posed problem. A")
+        print(f"  linear buckling eigenvalue MUST scale as 1/|load|; this one stays")
+        print(f"  pinned at ~1.0. -> SPURIOUS EIGENVALUE, the same pathology as panel (A).")
+        print(f"  -> the cause stated in the paper ('element-type mis-prediction', locking of the")
+        print(f"     C3D8I) is NOT supported: the fact holds (the solid is not reliable for")
+        print(f"     buckling, the shell is used), the explanation does not.")
     elif math.isnan(crop_spread):
-        sys.exit('exp13: crop_spread e\' NaN -- la misura del crop e\' fallita, nessun verdetto')
+        sys.exit('exp13: crop_spread is NaN -- the crop measurement failed, no verdict')
     else:
         verdict = 'locking'
-        print(f"  <= {INVARIANCE_GATE:.0f}%: l'autovalore scala, quindi e' un numero fisico su una")
-        print(f"  rigidezza sbagliata -> la lettura 'locking' del paper regge.")
+        print(f"  <= {INVARIANCE_GATE:.0f}%: the eigenvalue scales, so it is a physical number on a")
+        print(f"  wrong stiffness -> the paper's 'locking' reading holds.")
     res['verdict'] = verdict
     res['crop_invariant_spread_pct'] = crop_spread
 
     OUT.write_text(json.dumps({
-        'question': "il 298x del pannello (B) e' locking del C3D8I o un autovalore spurio?",
+        'question': "is the 298x of panel (B) locking of the C3D8I or a spurious eigenvalue?",
         'crop_deck': {'sequence': CROP3, 'thickness_mm': 0.3,
-                      'provenance': 'crop_layers(k=3), 928-node sub-model, sotto il cap di 1000 '
-                                    'nodi di Abaqus LE; development log'},
+                      'provenance': 'crop_layers(k=3), 928-node sub-model, under the 1000-node cap '
+                                    'of Abaqus LE; development log'},
         'loads': LOADS, 'invariance_gate_pct': INVARIANCE_GATE,
         'ccx': os.environ.get('CCX_BIN', 'ccx_2.21'), **res}, indent=1))
-    print(f"\nscritto {OUT}")
+    print(f"\nwritten {OUT}")
 
 
 if __name__ == '__main__':

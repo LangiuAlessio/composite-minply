@@ -1,7 +1,7 @@
 """exp2_crossply_baseline.py -- 60-ply cross-ply baseline vs the Abaqus reference.
 
 Evaluates the 60-ply cross-ply [0/90]_15s at the reference load cases and compares the
-CalculiX buckling factors and first natural frequency to the reference case's Abaqus 2020 reference
+CalculiX buckling factors and first natural frequency to the authors' Abaqus reference
 (15.22 / 3.70 / 2.47, ~627 Hz). This is the anchor that validates the open-source evaluator
 against the commercial one before the optimisation campaign.
 
@@ -12,7 +12,7 @@ from __future__ import annotations
 from fe.reference_cases import CASES_V1, first_freq
 from optimisers.constrained_search import buckling_factor
 
-REF_ABAQUS = {"C1": 15.22, "C2": 3.70, "C3": 2.47}   # the reference case's Abaqus 2020 cross-ply reference
+REF_ABAQUS = {"C1": 15.22, "C2": 3.70, "C3": 2.47}   # the authors' Abaqus cross-ply reference
 
 
 def main():

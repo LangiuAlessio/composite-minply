@@ -57,7 +57,7 @@ def smooth(a):
     return c
 
 rows={m:[] for m in MARGINI_MM}
-print(f"{'mesh':>8} " + " ".join(f"{'|tau| a >'+str(int(m))+'mm':>16}" for m in MARGINI_MM))
+print(f"{'mesh':>8} " + " ".join(f"{'|tau| at >'+str(int(m))+'mm':>16}" for m in MARGINI_MM))
 for nx,ny in MESHES:
     sig,nx,ny,nz=solve(nx,ny)
     dx,dy,dz = il.LX/nx, il.LY/ny, il.PLY_T
@@ -77,4 +77,4 @@ for nx,ny in MESHES:
 print()
 for m in MARGINI_MM:
     v=rows[m]
-    print(f"margine {int(m):2d} mm: {v[0]:7.2f} -> {v[-1]:7.2f}   scaling ~ h^-{math.log(v[-1]/v[0])/math.log(4):+.2f}")
+    print(f"margin {int(m):2d} mm: {v[0]:7.2f} -> {v[-1]:7.2f}   scaling ~ h^-{math.log(v[-1]/v[0])/math.log(4):+.2f}")

@@ -114,17 +114,17 @@ def first_freq(seq):
         if r.returncode != 0:
             raise FreqSolveFailure("ccx exit code %d" % r.returncode)
         if not os.path.exists(d + "/job.dat"):
-            raise FreqSolveFailure("ccx non ha scritto job.dat")
+            raise FreqSolveFailure("ccx did not write job.dat")
         fr = _parse_freqs(open(d + "/job.dat").read())
         if not fr:
-            raise FreqSolveFailure("nessuna frequenza nel .dat")
+            raise FreqSolveFailure("no frequency in the .dat")
         return fr[0]
     except Exception as e:
         if _ALLOW_FREQ_SENTINEL:
             return -1.0
         if isinstance(e, FreqSolveFailure):
             raise
-        raise FreqSolveFailure("solve modale fallita (%s)" % e) from e
+        raise FreqSolveFailure("modal solve failed (%s)" % e) from e
     finally:
         shutil.rmtree(d, ignore_errors=True)
 

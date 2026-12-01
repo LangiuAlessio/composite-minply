@@ -330,10 +330,10 @@ def p_critical(bm: Benchmark, nelx: int, nely: int) -> float:
     inp_mtime = os.path.getmtime(job + '.inp')
     run_ccx(job)
     if not os.path.exists(job + '.dat'):
-        raise RuntimeError(f'{bm.key}: ccx non ha scritto {job}.dat -- la solve non e\' girata')
+        raise RuntimeError(f'{bm.key}: ccx did not write {job}.dat -- the solve did not run')
     if os.path.getmtime(job + '.dat') < inp_mtime:
-        raise RuntimeError(f'{bm.key}: {job}.dat e\' piu\' vecchio del deck -- e\' un residuo '
-                           f'di una run precedente, non il risultato di questa')
+        raise RuntimeError(f'{bm.key}: {job}.dat is older than the deck -- it is a leftover '
+                           f'of a previous run, not the result of this one')
     factor = min(parse_buckling_factors(job + '.dat'))
     if factor < 1.0:
         raise RuntimeError(f'{bm.key}: buckling factor {factor:.2f} < 1 -- the reference load '

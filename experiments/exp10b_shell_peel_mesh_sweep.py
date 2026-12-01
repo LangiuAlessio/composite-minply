@@ -73,7 +73,7 @@ def main() -> None:
         m = static_metrics((SEQ, SLOAD, (nx, ny)))          # <-- the 3rd element is the mesh
         pm = m.get('peel_max', float('inf'))     # on error static_metrics returns inf WITHOUT the key
         if not (pm < float('inf')) or pm <= 0.0:
-            sys.exit(f"exp10b: static_metrics fallito o degenere su {nx}x{ny}: {m}")
+            sys.exit(f"exp10b: static_metrics failed or degenerate on {nx}x{ny}: {m}")
         rows.append({'nx': nx, 'ny': ny,
                      'peel_max': pm,                # point-max |SZZ| (red, singular)
                      'peel_p95': m['peel'],          # 95th percentile (robust averaged peak)
@@ -83,11 +83,11 @@ def main() -> None:
 
     point = [r['peel_max'] for r in rows]
     spread = max(point) / min(point)
-    print(f"\nshell point-max: fattore {spread:.1f}x fra mesh piu' grossa e piu' fine  -> NON converge")
+    print(f"\nshell point-max: factor {spread:.1f}x between coarsest and finest mesh  -> does NOT converge")
 
     if spread < 3.0:
-        sys.exit(f"exp10b: il point-max del GUSCIO NON diverge ({spread:.1f}x): il pannello (C) "
-                 "non e' sostenuto sul lato guscio, non disegnarlo cosi'")
+        sys.exit(f"exp10b: the point-max of the SHELL does NOT diverge ({spread:.1f}x): panel (C) "
+                 "is not supported on the shell side, do not draw it this way")
 
     result = {'sequence': SEQ, 'axial': AXIAL, 'side': SIDE,
               'ccx': os.environ.get('CCX_BIN', 'ccx_2.21'),
@@ -95,7 +95,7 @@ def main() -> None:
               'baseline_regression': BASELINE, 'spread_point_max': spread, 'rows': rows}
     OUT.parent.mkdir(parents=True, exist_ok=True)
     OUT.write_text(json.dumps(result, indent=1))
-    print(f"\nscritto {OUT}")
+    print(f"\nwritten {OUT}")
     print("=== JSON-STDOUT-BEGIN ===")
     print(json.dumps(result))
     print("=== JSON-STDOUT-END ===")

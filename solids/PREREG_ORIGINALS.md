@@ -6,7 +6,8 @@ The copies shipped here are sanitised: internal host names are replaced by the l
 (gwN -> nodeNN, gwrN -> nodeRN), the session tag and the site name are removed, the coauthor quoted in C and
 D is written by initials (G.C.), the companion work is named as such instead of by its venue, and a path to
 a file outside this bundle is described instead of given. No number, hypothesis, threshold, arm or test is
-changed. The originals can be requested from the corresponding author; their identity is fixed below.
+changed. From version 1.2.1 the copies are English translations of the sanitised Italian
+text shipped in version 1.2.0; the translation, too, changes no number, hypothesis, threshold, arm or test. The originals can be requested from the corresponding author; their identity is fixed below.
 
 | file | commit in the authors' repository (date) | md5 of the original |
 |---|---|---|

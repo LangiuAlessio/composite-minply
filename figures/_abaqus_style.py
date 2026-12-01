@@ -1,17 +1,17 @@
 #!/usr/bin/env python3
 """Abaqus/Viewer-style rendering for the three views of the reference model.
 
-Why it exists. Until 2026-07-27 Figures 1-3 were screenshots from the co-author's Abaqus session,
-at 172/186/189 dpi against the 600 that Springer asks for. Redoing them in-house solved the
+Why it exists. Until 2026-07-27 Figures 1-3 were screenshots from the original Abaqus session,
+at 172/186/189 dpi against the 600 that journals ask for. Redoing them in-house solved the
 resolution but changed the look: flat maps with axes in millimetres instead of the
-three-dimensional views the co-author had produced. The co-author preferred them as they were
-(2026-07-28), so the views are recomputed here BUT drawn like his: same colour scale,
+three-dimensional views of the originals. The authors preferred them as they were
+(2026-07-28), so the views are recomputed here BUT drawn like the originals: same colour scale,
 same banded legend, same axis triad, solid block in axonometric view. Vector output, so
 resolution ceases to be a quantity in play.
 
 The colour ramp is NOT invented nor approximated by a matplotlib colormap: the twelve
-colours are sampled pixel by pixel from the legend of `gc_buckling.png`, the co-author's
-original figure (now in `archive/figure-gc-superate-2026-07-27/`). They are the RGB values
+colours are sampled pixel by pixel from the legend of the
+original buckling figure (not in this archive). They are the RGB values
 that Abaqus prints, in the order in which it prints them.
 """
 from __future__ import annotations
@@ -32,22 +32,22 @@ NBANDS = 12
 FONT = 'DejaVu Sans'
 
 # View and focal length calibrated on the original figure, not chosen by eye. The four vertices
-# of the panel in `gc_buckling.png` sit at (443,144), (1066,141), (977,336), (322,409)
-# pixels: the two short edges measure 290 and 214 px, i.e. the co-author's view has
+# of the panel in the original figure sit at (443,144), (1066,141), (977,336), (322,409)
+# pixels: the two short edges measure 290 and 214 px, i.e. the original view has
 # PERSPECTIVE -- in orthographic they would be equal, which is why the first
 # attempt, orthographic, could not resemble it however much the angles were turned.
 #
 # The Procrustes fit on the four vertices gives a residual of 2.6% ONLY if reflections are
-# admitted: his view is mirrored with respect to our axes, because in his model the width
+# admitted: the original view is mirrored with respect to our axes, because in that model the width
 # grows on the other side. Mirroring our drawing to make it match would mean flipping a
 # field that is NOT symmetric in y (the cut unsweeps it), i.e. lying about the figure.
 # Among the NON-mirrored views the most similar was taken --
 # Abaqus isometric azimuth, low elevation, marked perspective.
 ELEV, AZIM, FOCAL = 20.0, -60.0, 1.5
 
-# The view is NOT the same in the co-author's two figures, and must be calibrated on each. In
-# his Figure 2 the panel is seen almost in true shape: the ratio between the projected sides is
-# 1.94 against the real 2.0 (in Figure 1 it is 2.53), i.e. he looks at it almost perpendicularly
+# The view is NOT the same in the two original figures, and must be calibrated on each. In
+# the original Figure 2 the panel is seen almost in true shape: the ratio between the projected sides is
+# 1.94 against the real 2.0 (in Figure 1 it is 2.53), i.e. it is seen almost perpendicularly
 # instead of edge-on. Hence the high elevation of the modal view.
 ELEV_FREQ, AZIM_FREQ = 68.0, -80.0
 # The azimuth was rotated from -96 to -80 to SEPARATE the Y and Z axes of the triad, which at -96
@@ -127,7 +127,8 @@ def legend_box(fig, title: str, bounds, xy=(0.015, 0.42), size=None,
                                   zorder=6))
 
 
-def axis_triad(fig, ax, scale, xy=(0.30, 0.13), length=0.052, figsize=(7.2, 3.0)) -> None:
+def axis_triad(fig, ax, scale, xy=(0.30, 0.13), length=0.052, figsize=(7.2, 3.0),
+               z_label_r: float = 2.25) -> None:
     """x/y/z triad projected with the same view, as in Abaqus.
 
     The directions are taken from a SMALL displacement around the centre of the scene, not
@@ -146,7 +147,7 @@ def axis_triad(fig, ax, scale, xy=(0.30, 0.13), length=0.052, figsize=(7.2, 3.0)
     # from each other and with the same radius the two texts ended up printed on top of each other.
     for name, vec, col, lab_r in (('X', c + [eps, 0, 0], (0.85, 0, 0), 1.45),
                                   ('Y', c + [0, eps, 0], (0, 0.60, 0), 1.30),
-                                  ('Z', c + [0, 0, eps], (0, 0, 0.85), 2.25)):
+                                  ('Z', c + [0, 0, eps], (0, 0, 0.85), z_label_r)):
         p = np.array(proj3d.proj_transform(*vec, M)[:2]) - o
         d = p / np.linalg.norm(p)
         fig.add_artist(plt.matplotlib.patches.FancyArrow(
@@ -166,7 +167,7 @@ def draw_deformed_surface(fig, ax, xy, U, mag, ampl=AMPL, elev=ELEV, azim=AZIM,
     would otherwise follow the triangles, and would look jagged.
 
     View and focal length are not chosen by eye: they come from the fit on the four vertices of the
-    panel in the co-author's original figure (see ELEV/AZIM/FOCAL).
+    panel in the original figure (see ELEV/AZIM/FOCAL).
     """
     from matplotlib.tri import Triangulation, UniformTriRefiner, LinearTriInterpolator
 

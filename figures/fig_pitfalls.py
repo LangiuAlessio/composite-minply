@@ -24,10 +24,9 @@ refuses to plot if any of them drifts. Their provenance:
               published bars to the printed digits -- [0]_60=20.14, [0]_24+36w=0.955,
               [90]_24+36w=0.991, [0]_12+48w=0.985 vs the plotted 20.10/0.95/0.99/0.98, with a
               per-bar canary. Data: code/data/exp15_panelA_weakchop.json. The source deck
-              (decks/Composite_buckling_3.inp) is git-ignored: not versioned, coauthor's model.
-              (Confirmed by the coauthor on 2026-07-28: neither the geometry nor the data of
-              this study is covered by copyright or by any proprietary restriction. The deck is
-              simply not ours to redistribute.)
+              (decks/Composite_buckling_3.inp) is git-ignored: not versioned, model of the earlier design study.
+              (Neither the geometry nor the data of this study is covered by copyright or by
+              any proprietary restriction. The deck is simply not part of this archive.)
   panel (B) -- tab:validation of the paper for the three healthy ratios; the 298x is ccx ~1.0 against
               Abaqus 0.00336 on the 928-node 3-ply crop (development log). Both re-measured:
               exp12 reproduces the tab:validation deck, exp13 reproduces the ccx ~1.0 on the crop.
@@ -58,7 +57,7 @@ a dense cluster of local modes between 0.87 and 1.17 with no separated global mo
 signature panel (A) itself uses to prove an eigenvalue is SPURIOUS. The conclusion the figure
 draws is unaffected -- the solid is not trustworthy for buckling, use the shell -- but the
 mechanism named in the caption and in the body is not the one the data supports. Aligned with the paper, which now rules that explanation out
-published, deliberately: changing the science is a coauthor decision, not a porting decision.
+published, deliberately: changing the science is an authors' decision, not a porting decision.
 
     python3 code/figures/fig_pitfalls.py
 """
@@ -98,7 +97,7 @@ CHOP = [('[0]$_{60}$\nreal',      20.10, True),
 # --- panel (B): |ccx / Abaqus| ------------------------------------------------------------
 # Three healthy ratios from tab:validation, plus the 298x. Stored as the (ccx, Abaqus) PAIR rather
 # than the ratio, so the canary can check the arithmetic instead of trusting a copied number.
-# The frequency bar came from the 928-node crop of the co-author's model, which is not in the
+# The frequency bar came from the 928-node crop of the earlier model, which is not in the
 # bundle and cannot be recomputed by anyone. Replaced on 2026-08-26 with the modal comparison
 # measured by exp29 on the 661-node S8R panel that the bundle generates: ccx 532.91 against Abaqus
 # 2026 531.69 Hz. Same meaning, same scale, but the bar can now be regenerated.
@@ -106,7 +105,7 @@ RATIOS = [('freq\nshell',         532.91, 531.69,   True),
           ('buckling\nsolid',        1.00,   0.00336, False),
           ('axial\nshell',         10.84,  10.819,  True),
           ('combo\nshell',         3.9924, 3.9208,  True)]
-# The Abaqus side of the combined case was 3.915, i.e. the co-author's Abaqus 2020 reference on another
+# The Abaqus side of the combined case was 3.915, i.e. the earlier reference on another
 # deck. On 2026-08-26 both buckling rows were rerun in Abaqus 2026 on the
 # SAME 661-node deck that the bundle generates (the .dat files are in data/): axial 10.819 identical,
 # combined 3.9208. The bar therefore goes from 1.020 to 1.018. It is not a cosmetic touch-up: it is what
@@ -150,17 +149,17 @@ def load_peel():
     # old (a JSON without `cases` is pre-correction, and its curves are those of the zeroed
     # field).
     if 'cases' not in data or 'figure_case' not in data:
-        sys.exit('fig_pitfalls: exp10_peel_mesh_sweep.json e\' in formato pre-2026-08-26 (un '
-                 'solo caso di carico, prodotto dal parser .frd difettoso) -- rigenera exp10, '
-                 'pannello (C) non disegnato')
+        sys.exit('fig_pitfalls: exp10_peel_mesh_sweep.json is in the pre-2026-08-26 format (a '
+                 'single load case, produced by the defective .frd parser) -- regenerate exp10, '
+                 'panel (C) not drawn')
     case = data['figure_case']
     rows = data['cases'][case]['rows']
     if len(rows) < 3:
         sys.exit('fig_pitfalls: the peel sweep has fewer than three meshes -- '
                  'panel (C) could not show a trend under refinement, not drawn')
     if min(r['peel_avg'] for r in rows) <= 0:
-        sys.exit(f'fig_pitfalls: sul caso {case} il peel mediato e\' nullo su almeno una mesh: '
-                 f'il contrasto del pannello (C) non e\' definito, non disegnato')
+        sys.exit(f'fig_pitfalls: on case {case} the averaged peel is zero on at least one mesh: '
+                 f'the contrast of panel (C) is not defined, not drawn')
     labels = [f"{r['nx']}$\\times${r['ny']}" for r in rows]
     point = [r['peel_point'] for r in rows]
     avg = [r['peel_avg'] for r in rows]

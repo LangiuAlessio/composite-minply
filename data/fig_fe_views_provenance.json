@@ -64,7 +64,7 @@
  ],
  "solver": "CalculiX",
  "ccx_bin": "ccx_2.21",
- "note": "sostituisce le tre viste Abaqus estratte dal .docx del coautore (172/186/189 dpi)",
+ "note": "replaces the three Abaqus views extracted from the co-author's .docx (172/186/189 dpi)",
  "buckling": {
   "case": "axial+shear (validation anchor)",
   "loads_N": {

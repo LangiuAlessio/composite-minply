@@ -1,5 +1,5 @@
 {
- "question": "pannello (B): il 298x e' ccx/Abaqus o ccx/guscio-validato?",
+ "question": "panel (B): is the 298x ccx/Abaqus or ccx/validated-shell?",
  "validation_deck": {
   "sequence": [
    0,
@@ -208,7 +208,7 @@
    "ny": 10,
    "shell_bf": 1.020214,
    "solid_bf": 0.8716793,
-   "skipped": "BF <= 1 (carico oltre il critico) o ccx senza autovalore"
+   "skipped": "BF <= 1 (load beyond the critical one) or ccx without eigenvalue"
   },
   {
    "axis": "thickness",
@@ -218,7 +218,7 @@
    "ny": 10,
    "shell_bf": 0.8550234,
    "solid_bf": 0.8555384,
-   "skipped": "BF <= 1 (carico oltre il critico) o ccx senza autovalore"
+   "skipped": "BF <= 1 (load beyond the critical one) or ccx without eigenvalue"
   }
  ],
  "worst_ratio": 1.2014465462970074,

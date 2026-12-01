@@ -90,8 +90,8 @@ def bf_con_chop(angoli_attivi: list[int]) -> float:
     # did its job -- and it is the reason why the guard sits here and not downstream.
     n_deboli = sum(1 for l in fuori if re.match(r'^\s*[\d.]+,\s*,\s*weak\s*,', l))
     if n_deboli != N_WEAK:
-        sys.exit(f'exp30: il chop ha sostituito {n_deboli} lamine invece di {N_WEAK}: '
-                 f'il guasto NON e stato iniettato, non ha senso misurare il controllo')
+        sys.exit(f'exp30: the chop replaced {n_deboli} plies instead of {N_WEAK}: '
+                 f'the fault was NOT injected, there is no point in measuring the check')
     return _solve("\n".join(fuori))
 
 
@@ -125,8 +125,8 @@ def main() -> None:
     e_gua, m_gua = check_layup_response(*guasto)
     # ⚠️ NEGATIVE OUTCOME, reported as such. The chop on the campaign deck does NOT reproduce the
     # pathology: the two factors stay well separated and the check, correctly, does not fire.
-    # The instance documented in the paper is on the industrial panel (exp15: 0.95 against 0.99, i.e.
-    # indistinguishable), which is the co-author's deck and is NOT redistributed. Hence:
+    # The instance documented in the paper is on the larger panel of the earlier design study (exp15: 0.95 against 0.99, i.e.
+    # indistinguishable), whose deck is NOT distributed here. Hence:
     #   - the CHECK is verified on the documented signature, which is passed to it below;
     #   - the FAULT is not reproducible on a public deck, and it is not passed off as reproduced.
     # The rule fixed before the run was: the injection is not tweaked until it fires. It was not
@@ -134,23 +134,23 @@ def main() -> None:
     # panel of the campaign it does not produce the layup-independent collapse.
     FIRMA_EXP15 = (0.95, 0.99)
     e_firma, m_firma = check_layup_response(*FIRMA_EXP15)
-    prove.append({'failure_mode': 'F1 weak-material chop', 'controllo': 'risposta al layup',
-                  'sano': {'esito': e_sano, **m_sano},
-                  'iniettato': {'esito': e_gua, **m_gua},
-                  'rilevato': False,
-                  'guasto_riprodotto': False,
-                  'controllo_verificato_su_firma_documentata': {
-                      'fonte': 'exp15_panelA_weakchop (pannello industriale, deck non '
-                               'ridistribuito)', 'valori': list(FIRMA_EXP15),
-                      'esito': e_firma, **m_firma},
-                  'sano_passa': e_sano == 'ok',
-                  'nota': 'sul deck della campagna il chop non produce la patologia: i fattori '
-                          'restano separati e il controllo giustamente non scatta. Il guasto e '
-                          'deck-dipendente.'})
-    print(f"F1 chop:      sano {sano[0]:.4f}/{sano[1]:.4f} -> {e_sano} | "
-          f"iniettato {guasto[0]:.4f}/{guasto[1]:.4f} -> {e_gua}  "
-          f"<- guasto NON riprodotto su deck pubblico")
-    print(f"              controllo sulla firma documentata di exp15 "
+    prove.append({'failure_mode': 'F1 weak-material chop', 'check': 'layup response',
+                  'healthy': {'outcome': e_sano, **m_sano},
+                  'injected': {'outcome': e_gua, **m_gua},
+                  'detected': False,
+                  'fault_reproduced': False,
+                  'check_verified_on_documented_signature': {
+                      'source': 'exp15_panelA_weakchop (industrial panel, deck not '
+                                'redistributed)', 'values': list(FIRMA_EXP15),
+                      'outcome': e_firma, **m_firma},
+                  'healthy_passes': e_sano == 'ok',
+                  'note': 'on the campaign deck the chop does not produce the pathology: the factors '
+                          'stay separated and the check rightly does not fire. The fault is '
+                          'deck-dependent.'})
+    print(f"F1 chop:      healthy {sano[0]:.4f}/{sano[1]:.4f} -> {e_sano} | "
+          f"injected {guasto[0]:.4f}/{guasto[1]:.4f} -> {e_gua}  "
+          f"<- fault NOT reproduced on public deck")
+    print(f"              check on the documented signature of exp15 "
           f"({FIRMA_EXP15[0]}/{FIRMA_EXP15[1]}) -> {e_firma}")
 
     # ------------------------------------------------- F2/F4: scale invariant
@@ -170,47 +170,47 @@ def main() -> None:
     scala_sopra = 0.25
     coppie_guaste = [coppie_sane[0], bf_a_carico(seq, scala_sopra)]
     e_g2, m_g2 = check_scale_invariant(coppie_guaste)
-    prove.append({'failure_mode': 'F2/F4 autovalore spurio o secondo modo',
-                  'controllo': 'invariante di scala BLF x |F|',
-                  'sano': {'esito': e_s2, **m_s2}, 'iniettato': {'esito': e_g2, **m_g2},
-                  'rilevato': e_g2 != 'ok', 'sano_passa': e_s2 == 'ok',
-                  'nota': f'carico di riferimento portato a {scala_sopra:.2f}x il nominale, '
-                          f'sotto la soglia oltre la quale il solutore cambia autovalore '
-                          f'(misurata fra 0.5x e 1.0x su questo deck)'})
-    print(f"F2/F4 scala:  sano disp {m_s2.get('dispersione_pct')}% -> {e_s2} | "
-          f"iniettato disp {m_g2.get('dispersione_pct')}% -> {e_g2}")
+    prove.append({'failure_mode': 'F2/F4 spurious eigenvalue or second mode',
+                  'check': 'scale invariant BLF x |F|',
+                  'healthy': {'outcome': e_s2, **m_s2}, 'injected': {'outcome': e_g2, **m_g2},
+                  'detected': e_g2 != 'ok', 'healthy_passes': e_s2 == 'ok',
+                  'note': f'reference load brought to {scala_sopra:.2f}x the nominal, '
+                          f'below the threshold beyond which the solver changes eigenvalue '
+                          f'(measured between 0.5x and 1.0x on this deck)'})
+    print(f"F2/F4 scale:  healthy disp {m_s2.get('dispersione_pct')}% -> {e_s2} | "
+          f"injected disp {m_g2.get('dispersione_pct')}% -> {e_g2}")
 
     # ---------------------------------------------------------- F5: coverage
     attesi = 21 * 11 * 61
     e_s5, m_s5 = check_coverage(attesi, attesi)
     e_g5, m_g5 = check_coverage(int(attesi * 0.823), attesi)   # the 17.7% measured on 26/08
-    prove.append({'failure_mode': 'F5 record scartati dal lettore', 'controllo': 'copertura',
-                  'sano': {'esito': e_s5, **m_s5}, 'iniettato': {'esito': e_g5, **m_g5},
-                  'rilevato': e_g5 != 'ok', 'sano_passa': e_s5 == 'ok'})
-    print(f"F5 copertura: sano {m_s5['letti']}/{m_s5['attesi']} -> {e_s5} | "
-          f"iniettato {m_g5['letti']}/{m_g5['attesi']} -> {e_g5}")
+    prove.append({'failure_mode': 'F5 records discarded by the reader', 'check': 'coverage',
+                  'healthy': {'outcome': e_s5, **m_s5}, 'injected': {'outcome': e_g5, **m_g5},
+                  'detected': e_g5 != 'ok', 'healthy_passes': e_s5 == 'ok'})
+    print(f"F5 coverage:  healthy {m_s5['read']}/{m_s5['expected']} -> {e_s5} | "
+          f"injected {m_g5['read']}/{m_g5['expected']} -> {e_g5}")
 
-    rilevati = sum(1 for p in prove if p['rilevato'])
-    non_riprodotti = [p['failure_mode'] for p in prove if not p.get('guasto_riprodotto', True)]
-    falsi_allarmi = sum(1 for p in prove if not p['sano_passa'])
-    print(f"\n{rilevati}/{len(prove)} guasti rilevati, {falsi_allarmi} falsi allarmi sul caso sano.")
+    rilevati = sum(1 for p in prove if p['detected'])
+    non_riprodotti = [p['failure_mode'] for p in prove if not p.get('fault_reproduced', True)]
+    falsi_allarmi = sum(1 for p in prove if not p['healthy_passes'])
+    print(f"\n{rilevati}/{len(prove)} faults detected, {falsi_allarmi} false alarms on the healthy case.")
     if non_riprodotti:
-        print(f"  guasti NON riproducibili su deck pubblico (riportati come negativi): "
+        print(f"  faults NOT reproducible on a public deck (reported as negatives): "
               f"{', '.join(non_riprodotti)}")
     OUT.write_text(json.dumps({
-        'nota': 'Iniezione di guasto sui controlli del verification layer. La regola, fissata prima '
-                'del run: un controllo che non rileva il suo guasto si riporta come negativo.',
-        'ccx': resolved(), 'calibrazione_layup': LAYUP_CALIBRAZIONE,
-        'rilevati': rilevati, 'totale': len(prove), 'falsi_allarmi': falsi_allarmi,
-        'guasti_non_riprodotti': non_riprodotti,
-        'non_iniettabile': {'failure_mode': 'F3 singolarita di bordo libero',
-                            'perche': 'non e un rilevatore a runtime ma la ragione per cui il '
-                                      'criterio di delaminazione e mediato su una banda'},
-        'prove': prove}, indent=1) + '\n')
+        'note': 'Fault injection on the checks of the verification layer. The rule, fixed before '
+                'the run: a check that does not detect its fault is reported as negative.',
+        'ccx': resolved(), 'layup_calibration': LAYUP_CALIBRAZIONE,
+        'detected': rilevati, 'total': len(prove), 'false_alarms': falsi_allarmi,
+        'faults_not_reproduced': non_riprodotti,
+        'not_injectable': {'failure_mode': 'F3 free-edge singularity',
+                           'why': 'it is not a runtime detector but the reason why the '
+                                  'delamination criterion is averaged over a band'},
+        'trials': prove}, indent=1) + '\n')
     print(f'-> {OUT}')
     if falsi_allarmi:
-        sys.exit('exp30: un caso SANO non passa un controllo: e un falso allarme, va capito prima '
-                 'di riportare i rilevamenti')
+        sys.exit('exp30: a HEALTHY case does not pass a check: it is a false alarm, it must be understood '
+                 'before reporting the detections')
 
 
 if __name__ == '__main__':

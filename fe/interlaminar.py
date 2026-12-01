@@ -180,9 +180,9 @@ def _parse_stress_grid(frd, nx, ny, nz):
     expected = len(inv)
     if seen != expected:
         raise RuntimeError(
-            "interlaminar: blocco STRESS incompleto, %d nodi della griglia su %d "
-            "(righe lette: %d). Un campo parzialmente azzerato produce numeri plausibili e "
-            "falsi: la run si ferma invece di consegnarli." % (seen, expected, len(rows)))
+            "interlaminar: incomplete STRESS block, %d grid nodes out of %d "
+            "(rows read: %d). A partially zeroed field produces plausible and "
+            "false numbers: the run stops instead of delivering them." % (seen, expected, len(rows)))
     return sig
 
 

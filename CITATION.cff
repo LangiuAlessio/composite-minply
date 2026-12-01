@@ -3,8 +3,8 @@ message: "If you use this software or its records, please cite the article and t
 title: "composite-minply"
 type: software
 license: MIT
-version: "1.2.0"
-date-released: "2026-11-20"
+version: "1.2.1"
+date-released: "2026-12-01"
 doi: "10.5281/zenodo.22109868"
 repository-code: "https://github.com/LangiuAlessio/composite-minply"
 authors:
@@ -42,7 +42,7 @@ preferred-citation:
   publisher:
     name: "MDPI"
   year: 2026
-  notes: "Submitted; in revision"
+  notes: "Accepted"
 references:
   - type: article
     title: "Counting and Sampling Manufacturable Stacking Sequences"

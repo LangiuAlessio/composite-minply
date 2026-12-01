@@ -2,9 +2,9 @@
 """Figures 1-3: three views of the validated reference model, computed HERE with CalculiX.
 
 Why this script exists. Until 2026-07-27 the three views in the paper were screenshots of
-the coauthor's Abaqus session, extracted from his .docx: 1086x446, 1171x514 and 1188x819
+the original Abaqus session, extracted from a .docx: 1086x446, 1171x514 and 1188x819
 pixels, i.e. 172, 186 and 189 dpi at the width the paper prints them, against the 600 dpi
-Springer asks for combination/colour art. There was no higher-resolution copy on our side,
+journals ask for combination/colour art. There was no higher-resolution copy on our side,
 and one of them (the modal view) had its colour bar recomposed by hand, which the paper had
 to disclose. Both problems dissolve if the views are OURS: this script solves the same three
 cases on the validated decks in this bundle and draws them as vector PDF, so resolution stops
@@ -12,9 +12,9 @@ being a quantity at all, and the figures move from "not reproducible without a l
 reproducible by anyone with ccx.
 
 They are drawn in the LOOK of the originals, not in a plotting-library style: same twelve-band
-colour ramp (sampled from the coauthor's own legend, see figures/_abaqus_style.py), same
+colour ramp (sampled from the original legend, see figures/_abaqus_style.py), same
 legend box, same axis triad, deformed surface and solid block in axonometric projection. The
-first attempt, on 2026-07-27, replaced them with flat maps in millimetres; the coauthor asked
+first attempt, on 2026-07-27, replaced them with flat maps in millimetres; the authors decided
 on 2026-07-28 to keep the views as they looked, so what changed is the resolution and the
 provenance, not the picture.
 
@@ -72,7 +72,7 @@ HALF = [0, 90] * 15
 SEQ = HALF + HALF[::-1]
 
 # The buckling view is drawn on the case the VALIDATION table anchors on, so that the number
-# in the figure is one the paper prints against Abaqus: axial+shear at the coauthor's own
+# in the figure is one the paper prints against Abaqus: axial+shear at the original
 # reference magnitudes (axial -1000, side 5000 N), not the v2 campaign case -- the campaign
 # cases are the ones the optimiser runs, and no Abaqus counterpart is published for them.
 CASE_BUCK_NAME = 'axial+shear (validation anchor)'
@@ -208,8 +208,8 @@ def parse_first_eigenvalue(dat: str, kind: str) -> float:
 def mode_figure(xy, U, mag, note: str | None = None, figsize=(4.19, 1.71),
                 elev=A.ELEV, azim=A.AZIM, rect=(0.0291, -0.3947, 1.1155, 2.0117),
                 roll=0.0, legend_xy=(0.0242, 0.2591), triad_xy=(0.3031, 0.2389),
-                triad_len=0.0509, note_xy=(0.6162, 0.2088)):
-    """A modal view as the co-author drew it in Abaqus: deformed shape in axonometric view,
+                triad_len=0.0509, note_xy=(0.6162, 0.2088), z_label_r=2.25):
+    """A modal view as the original figures drew it in Abaqus: deformed shape in axonometric view,
     twelve bands, `U, Magnitude` legend normalised to one, axis triad.
 
     The figure is drawn SMALL on purpose. The manuscript prints it at column width
@@ -224,7 +224,7 @@ def mode_figure(xy, U, mag, note: str | None = None, figsize=(4.19, 1.71),
     right one covered in ink in the buckling view, 5% of the upper one in the modal view.
     `pdfcrop` does not recover them: it trims white, it does not rebuild ink that was never drawn.
     The fix does NOT touch view, focal length, perspective nor the ratio between legend and object,
-    which are calibrated on the co-author's figures: it widens the canvas and shifts the content,
+    which are calibrated on the original figures: it widens the canvas and shifts the content,
     leaving every element at the same ABSOLUTE size in inches. The constants below
     are the old ones carried over to the new canvas (measured in
     a working measurement script, `layout_probe.py`, not in the bundle: real footprint 4.15 x 1.67 in on a canvas that was
@@ -236,7 +236,8 @@ def mode_figure(xy, U, mag, note: str | None = None, figsize=(4.19, 1.71),
                                         roll=roll)
     A.legend_box(fig, 'U, Magnitude', np.linspace(0, 1, A.NBANDS + 1),
                  xy=legend_xy, fontsize=5.0)
-    A.axis_triad(fig, ax, (LX, LY, zr), xy=triad_xy, length=triad_len, figsize=figsize)
+    A.axis_triad(fig, ax, (LX, LY, zr), xy=triad_xy, length=triad_len, figsize=figsize,
+                 z_label_r=z_label_r)
     if note:
         fig.text(note_xy[0], note_xy[1], note, fontsize=8, ha='center', va='center',
                  family=A.FONT, zorder=7)
@@ -306,7 +307,7 @@ def save(fig, stem: str, paper_name: str | None = None, crop_margin: int = 7) ->
     without rasterising; if it is missing, the whole PDF is kept and this is stated.
 
     `crop_margin` is in points and went from 3 to 7 on 2026-07-29: at 3 pt the panel
-    came practically to the edge of the image and, next to the co-author's figures -- which
+    came practically to the edge of the image and, next to the original figures -- which
     have white on all sides -- it read as CUT even when it was whole
     (the user's remark on figure 3). 7 pt are the 0.1 inches of margin with which the canvas
     is sized: PNG and PDF thus breathe equally. The margin is paid for in print
@@ -315,10 +316,10 @@ def save(fig, stem: str, paper_name: str | None = None, crop_margin: int = 7) ->
     """
     lost = clip_loss(fig)
     if lost and '--force' not in sys.argv:
-        sys.exit(f'{stem}: il ritaglio degli assi mangia {lost} px di inchiostro -- '
-                 'l\'oggetto esce dal quadrato del riquadro 3D. Alza `pad` in '
-                 'draw_solid_block o allarga il rect. (--force per disegnare comunque)')
-    print(f'  ritaglio degli assi: {lost} px persi' + ('  [IGNORATO --force]' if lost else ''))
+        sys.exit(f'{stem}: the axes clipping eats {lost} px of ink -- '
+                 'the object leaves the square of the 3D box. Raise `pad` in '
+                 'draw_solid_block or widen the rect. (--force to draw anyway)')
+    print(f'  axes clipping: {lost} px lost' + ('  [IGNORED --force]' if lost else ''))
     OUT.mkdir(parents=True, exist_ok=True)
     pdf, png = OUT / f'{stem}.pdf', OUT / f'{stem}.png'
     fig.savefig(pdf)                     # vector: resolution stops being a quantity
@@ -331,7 +332,7 @@ def save(fig, stem: str, paper_name: str | None = None, crop_margin: int = 7) ->
         if cropped.exists():
             shutil.move(str(cropped), str(pdf))
     else:
-        print('  (pdfcrop assente: PDF non ritagliato, la figura stampera\' piu\' piccola)')
+        print('  (pdfcrop missing: PDF not cropped, the figure will print smaller)')
     # ⚠️ The copy next to the manuscript is made ONLY if the manuscript is there. Before it was
     # unconditional: in a composite-minply clone `ROOT.parent` is the directory ABOVE the clone,
     # and the script wrote three PDFs into it, dirtying the filesystem of whoever runs it. Same
@@ -339,7 +340,7 @@ def save(fig, stem: str, paper_name: str | None = None, crop_margin: int = 7) ->
     if paper_name and (ROOT.parent / 'composite_opt.bib').is_file():
         shutil.copyfile(pdf, ROOT.parent / paper_name)
     elif paper_name:
-        print(f'  (fuori dal monorepo: {paper_name} non copiato, resta in figures/_out/)')
+        print(f'  (outside the monorepo: {paper_name} not copied, it stays in figures/_out/)')
     print(f'  wrote {pdf.name} + {png.name} (600 dpi)'
           + (f' -> {paper_name}' if paper_name else ''))
 
@@ -352,14 +353,17 @@ def fig_buckling(prov: dict):
     blf_dat = parse_first_eigenvalue(r['dat'], 'buckle')
     got = mode_field(r['frd'])
     if got is None:
-        sys.exit('fig_buckling: nessun modo nel .frd -- ' + r['stdout'][-400:])
+        sys.exit('fig_buckling: no mode in the .frd -- ' + r['stdout'][-400:])
     blf, xy, U, mag = got
     prov['buckling'] = {'case': CASE_BUCK_NAME, 'loads_N': case,
                         'blf_ccx_frd': round(blf, 4), 'blf_ccx_dat': round(blf_dat, 4),
                         'paper_ccx': PAPER_BLF, 'paper_abaqus': PAPER_BLF_ABQ,
                         'plane_nodes': int(len(xy)), 'seconds': r['seconds']}
-    fig, ax = mode_figure(xy, U, mag)
-    save(fig, 'fig_ref_buckling', 'ref_buckling.pdf')
+    # 2026-12-01, Solids proofs: in the buckling view the Z label, at 2.25 arrow lengths, sat on
+    # the edge of the panel and read as a label of the panel; and with a 7 pt margin the corner
+    # of the panel still looked cut by the frame (remark at the proof stage).
+    fig, ax = mode_figure(xy, U, mag, z_label_r=1.45)
+    save(fig, 'fig_ref_buckling', 'ref_buckling.pdf', crop_margin=14)
     return blf
 
 
@@ -370,14 +374,14 @@ def fig_frequency(prov: dict):
     f1_dat = parse_first_eigenvalue(r['dat'], 'freq')
     got = mode_field(r['frd'])
     if got is None:
-        sys.exit('fig_frequency: nessun modo nel .frd -- ' + r['stdout'][-400:])
+        sys.exit('fig_frequency: no mode in the .frd -- ' + r['stdout'][-400:])
     _, xy, U, mag = got
     prov['frequency'] = {'f1_hz_ccx': round(f1_dat, 2), 'paper_ccx': PAPER_FREQ_HZ,
                          'paper_abaqus': PAPER_FREQ_ABQ, 'plane_nodes': int(len(xy)),
                          'seconds': r['seconds']}
     # the frequency annotated under the panel, where Abaqus prints it: it is our value
     # rounded to the decimal that the paper carries in tab:validation (628.0 Hz)
-    # view calibrated on HIS figure 2, which looks at the panel almost in true shape
+    # view calibrated on the original figure 2, which looks at the panel almost in true shape
     # canvas 3.87 x 1.865: the measured footprint is 3.83 x 1.825 in (it was 4.1 x 1.95, and the mode
     # overflowed by 0.02 in at the top and on the left)
     fig, ax = mode_figure(xy, U, mag, note=f'Freq = {f1_dat:8.2f}    (cycles/time)',
@@ -396,10 +400,10 @@ def fig_stress(prov: dict, quick: bool = False):
     nx, ny = (10, 5) if quick else (20, 10)      # --quick: coarser IN-PLANE mesh
     deck, nx, ny, nz = make_solid_deck(SEQ, axial=sload['axial'], side=sload['side'],
                                        nx=nx, ny=ny)
-    print(f'  solido C3D8I: {(nx+1)*(ny+1)*(nz+1)} nodi, {nx*ny*nz} elementi -- ccx...')
+    print(f'  C3D8I solid: {(nx+1)*(ny+1)*(nz+1)} nodes, {nx*ny*nz} elements -- ccx...')
     r = run_deck(deck, threads=2)
     if not r['frd']:
-        sys.exit('fig_stress: ccx non ha prodotto .frd -- ' + r['stdout'][-600:])
+        sys.exit('fig_stress: ccx produced no .frd -- ' + r['stdout'][-600:])
     sig = _parse_stress_grid(r['frd'], nx, ny, nz)            # (i,j,k,6): xx yy zz xy yz zx
     X = np.linspace(0, R.LX, nx + 1)
     Y = np.linspace(0, R.LY, ny + 1)
@@ -412,7 +416,7 @@ def fig_stress(prov: dict, quick: bool = False):
         's33_peak_MPa': [round(float(s33_peak.min()), 2), round(float(s33_peak.max()), 2)],
         'allowables_MPa': {'in_plane': 700.0, 'peel': 10.0},
         'seconds': r['seconds']}
-    # Two blocks in axonometric view, as the co-author printed them: sigma_11 above, the
+    # Two blocks in axonometric view, as in the original figures: sigma_11 above, the
     # peel below. The outer faces carry the TRUE field on each of them, so the legend covers the
     # min-max of the volume; for sigma_11 it coincides with the surface one (0 and 370.7 MPa),
     # for the peel the volume minimum (-1.3) is lower than the surface one.
@@ -427,8 +431,8 @@ def fig_stress(prov: dict, quick: bool = False):
     # in ink, i.e. the corners of the solid were really truncated (the user's remark,
     # 2026-07-29 morning). First round: canvas at 4.31 x 2.775, which contained them -- but by 0.017
     # inches, and with `pdfcrop --margins 3` the solid came to the edge of the image. Next
-    # to the co-author's figures, which have white on all sides, it still read as
-    # cut (the user's second remark, same day), and printed smaller than his.
+    # to the original figures, which have white on all sides, it still read as
+    # cut (the user's second remark, same day), and printed smaller than the originals.
     # Second round: blocks +15% and a true white margin of 0.1 in, with `crop_margin=7 pt` in
     # `save()` because pdfcrop does not eat it.
     # Third round, the current one (user's request: taller figure, larger legend, blocks a touch
@@ -436,8 +440,8 @@ def fig_stress(prov: dict, quick: bool = False):
     # brought back to +5%, legends from 4.2 to **5.6 pt**, and the two axes separated by **1.60 in**
     # instead of 1.37: it is the separation that makes the HEIGHT grow, which at `width=\linewidth`
     # is the only way to occupy more space at equal column. Width/height ratio
-    # from 1.55 to **1.40** (the co-author's is 1.45), and the block occupies
-    # 74% of the width instead of 80% -- his occupies 75%.
+    # from 1.55 to **1.40** (the original is 1.45), and the block occupies
+    # 74% of the width instead of 80% -- the original occupies 75%.
     # The rects are NOT estimated: `fig3_candidate.py` (copy in
     # review_meeting_2026-07-29/) computes them, measuring the ink on a fivefold canvas and centring
     # each legend on its own block. If the view or the legend text size is changed, that is
@@ -452,7 +456,7 @@ def fig_stress(prov: dict, quick: bool = False):
     # has the gate that counts the pixels lost by clipping: if it loses one, it stops.
     # Numbers from `fig3_candidate.py` (copy in review_meeting_2026-07-29/): block
     # 3.25 in wide -- another 11% less, as requested -- and the canvas grows in height
-    # (ratio 1.29 against the previous 1.40; the co-author is at 1.45).
+    # (ratio 1.29 against the previous 1.40; the original is at 1.45).
     figsize = (4.310, 3.340)
     fig = plt.figure(figsize=figsize)
     ax1 = fig.add_axes([0.1819, 0.2154, 0.8054, 1.0393], projection='3d')
@@ -474,32 +478,32 @@ def main() -> None:
     quick = '--quick' in sys.argv
     prov = {'laminate': '[0/90]_15s (60-ply symmetric cross-ply)', 'seq': SEQ,
             'solver': 'CalculiX', 'ccx_bin': CCX, 'note':
-            'sostituisce le tre viste Abaqus estratte dal .docx del coautore (172/186/189 dpi)'}
+            'replaces the three Abaqus views extracted from the co-author\'s .docx (172/186/189 dpi)'}
     print('(1/3) buckling, shell S8R')
     blf = fig_buckling(prov)
-    print('(2/3) prima frequenza, stesso shell')
+    print('(2/3) first frequency, same shell')
     f1 = fig_frequency(prov)
-    print('(3/3) sforzi sul solido C3D8I, carico statico S1')
+    print('(3/3) stresses on the C3D8I solid, static load S1')
     st = fig_stress(prov, quick=quick)
 
     bad = []
     if not abs(blf - PAPER_BLF) <= TOL * PAPER_BLF:
-        bad.append(f'BLF misurato {blf:.4f} contro {PAPER_BLF} stampato nel paper '
+        bad.append(f'BLF measured {blf:.4f} versus {PAPER_BLF} printed in the paper '
                    f'(Abaqus {PAPER_BLF_ABQ})')
     if not abs(f1 - PAPER_FREQ_HZ) <= TOL * PAPER_FREQ_HZ:
-        bad.append(f'f1 misurata {f1:.2f} Hz contro {PAPER_FREQ_HZ} stampata nel paper')
+        bad.append(f'f1 measured {f1:.2f} Hz versus {PAPER_FREQ_HZ} printed in the paper')
     prov['canaries'] = {'ok': not bad, 'failed': bad, 'tol': TOL}
     OUT.mkdir(parents=True, exist_ok=True)
     (OUT / 'fig_fe_views.json').write_text(json.dumps(prov, indent=1) + '\n')
-    print(f'\nprovenienza -> {(OUT / "fig_fe_views.json").relative_to(ROOT)}')
+    print(f'\nprovenance -> {(OUT / "fig_fe_views.json").relative_to(ROOT)}')
     print(f'  BLF = {blf:.4f} (paper ccx {PAPER_BLF}, Abaqus {PAPER_BLF_ABQ})   '
           f'f1 = {f1:.2f} Hz (paper ccx {PAPER_FREQ_HZ}, Abaqus {PAPER_FREQ_ABQ})')
-    print(f'  sigma_11 superficie {st["s11_surface_MPa"]} MPa (allowable 700), '
+    print(f'  sigma_11 surface {st["s11_surface_MPa"]} MPa (allowable 700), '
           f'peel sigma_33 {st["s33_peak_MPa"]} MPa (allowable 10)')
     if bad and not force:
-        sys.exit('CANARY: ' + ' ; '.join(bad) + '\n(--force per disegnare comunque)')
+        sys.exit('CANARY: ' + ' ; '.join(bad) + '\n(--force to draw anyway)')
     if bad:
-        print('CANARY IGNORATA (--force): ' + ' ; '.join(bad))
+        print('CANARY IGNORED (--force): ' + ' ; '.join(bad))
 
 
 if __name__ == '__main__':

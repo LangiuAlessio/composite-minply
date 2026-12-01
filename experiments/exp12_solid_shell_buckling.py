@@ -6,7 +6,7 @@ buckling wrong "relative to the validated shell"; the axis of panel (B) says ins
 The difference is operational, not stylistic:
 
   * denominator = VALIDATED SHELL -> the 298x is our own material, it is regenerated in-house;
-  * denominator = ABAQUS-SOLID    -> the co-author's number is needed (G. Canale).
+  * denominator = ABAQUS-SOLID    -> an Abaqus number on the solid is needed.
 
 This script settles the question by measuring the solid/shell ratio with ccx alone.
 If the solid really were wrong by ~300x against the validated shell, the ratio
@@ -76,16 +76,16 @@ def main() -> None:
     # --- canary 1: the validation deck really is that of Table 7 ----------------------
     got = {'axial': shell_bf(SEQ_REF, -1000.0),
            'combined': shell_bf(SEQ_REF, -1000.0, side=5000.0)}
-    print('=== CANARINO 1 — il deck di validazione riproduce la Tabella 7 ===')
+    print('=== CANARY 1 — the validation deck reproduces Table 7 ===')
     for k, paper in PAPER_TABLE7.items():
         dev = 100 * abs(got[k] - paper) / paper
-        print(f"  {k:9s}: ccx {got[k]:8.4f}   paper {paper:7.3f}   scarto {dev:.3f}%")
+        print(f"  {k:9s}: ccx {got[k]:8.4f}   paper {paper:7.3f}   deviation {dev:.3f}%")
         if dev > 0.5:
-            sys.exit(f"exp12: il deck NON riproduce la riga '{k}' della Tabella 7 "
-                     f"({got[k]:.4f} vs {paper}): non stiamo misurando il pannello (B)")
+            sys.exit(f"exp12: the deck does NOT reproduce row '{k}' of Table 7 "
+                     f"({got[k]:.4f} vs {paper}): we are not measuring panel (B)")
 
     # --- canary 2: the eigenvalue scales with the load (fourth failure mode) -----------
-    print('\n=== CANARINO 2 — linearita\' dell\'autovalore nel carico di riferimento ===')
+    print('\n=== CANARY 2 — linearity of the eigenvalue in the reference load ===')
     scaled = []
     for ax in (-1000.0, -100.0, -10.0):
         bf = shell_bf(SEQ_REF, ax)
@@ -93,15 +93,15 @@ def main() -> None:
         scaled.append(inv)
         print(f"  axial {ax:>8.0f}: BF {bf:10.4f}   BF*|axial|/1000 = {inv:8.4f}")
     spread = 100 * (max(scaled) - min(scaled)) / min(scaled)
-    print(f"  dispersione: {spread:.4f}%")
+    print(f"  dispersion: {spread:.4f}%")
     if spread > 0.1:
-        sys.exit(f"exp12: l'autovalore NON scala col carico ({spread:.3f}%): siamo nella "
-                 f"quarta failure mode, i rapporti sotto sarebbero rumore")
+        sys.exit(f"exp12: the eigenvalue does NOT scale with the load ({spread:.3f}%): we are in the "
+                 f"fourth failure mode, the ratios below would be noise")
 
     # --- measurement: C3D8I solid vs validated shell ----------------------------------
     rows, skipped = [], []
-    print(f"\n=== SWEEP SPESSORE (un elemento per ply, mesh 20x10, axial {AXIAL:.0f}) ===")
-    print(f"{'ply':>4} {'t[mm]':>6} {'guscio':>10} {'solido':>10} {'solido/guscio':>14}")
+    print(f"\n=== THICKNESS SWEEP (one element per ply, mesh 20x10, axial {AXIAL:.0f}) ===")
+    print(f"{'ply':>4} {'t[mm]':>6} {'shell':>10} {'solid':>10} {'solid/shell':>14}")
     for n in PLY_COUNTS:
         seq = quasi_iso(n)
         sh = shell_bf(seq, AXIAL)
@@ -110,52 +110,52 @@ def main() -> None:
                'nx': 20, 'ny': 10, 'shell_bf': sh, 'solid_bf': so}
         # canary 3: below BF=1 the reference load exceeds the critical one -> null row
         if so is None or sh is None or sh <= 1.0 or so <= 1.0:
-            row['skipped'] = 'BF <= 1 (carico oltre il critico) o ccx senza autovalore'
+            row['skipped'] = 'BF <= 1 (load beyond the critical one) or ccx without eigenvalue'
             skipped.append(row)
             print(f"{n:>4} {n*0.1:>6.1f} {sh:>10.4f} "
-                  f"{(so if so else float('nan')):>10.4f} {'SCARTATA (BF<=1)':>14}")
+                  f"{(so if so else float('nan')):>10.4f} {'DISCARDED (BF<=1)':>14}")
             continue
         row['ratio'] = so / sh
         rows.append(row)
         print(f"{n:>4} {n*0.1:>6.1f} {sh:>10.4f} {so:>10.4f} {row['ratio']:>14.3f}")
 
-    print(f"\n=== SWEEP RISOLUZIONE NEL PIANO (60 ply / 6.0 mm, axial {AXIAL:.0f}) ===")
+    print(f"\n=== IN-PLANE RESOLUTION SWEEP (60 plies / 6.0 mm, axial {AXIAL:.0f}) ===")
     sh_ref = shell_bf(SEQ_REF, AXIAL)
-    print(f"  guscio di riferimento: BF = {sh_ref:.4f}")
+    print(f"  reference shell: BF = {sh_ref:.4f}")
     for nx, ny in MESHES:
         so = solid_buckling_factor(SEQ_REF, axial=AXIAL, side=0.0, nx=nx, ny=ny)
         row = {'axis': 'in_plane_mesh', 'plies': 60, 'thickness_mm': 6.0,
                'nx': nx, 'ny': ny, 'shell_bf': sh_ref, 'solid_bf': so}
         if so is None or so <= 1.0:
-            row['skipped'] = 'ccx senza autovalore o BF <= 1'
+            row['skipped'] = 'ccx without eigenvalue or BF <= 1'
             skipped.append(row)
             continue
         row['ratio'] = so / sh_ref
         rows.append(row)
-        print(f"  solido {nx:>2}x{ny:<2}: BF {so:>10.4f}   solido/guscio = {row['ratio']:>7.3f}")
+        print(f"  solid {nx:>2}x{ny:<2}: BF {so:>10.4f}   solid/shell = {row['ratio']:>7.3f}")
 
     # --- verdict ----------------------------------------------------------------------
     worst = max(rows, key=lambda r: max(r['ratio'], 1.0 / r['ratio']))
     worst_ratio = max(worst['ratio'], 1.0 / worst['ratio'])
-    print(f"\n=== VERDETTO ===")
-    print(f"  configurazioni valide: {len(rows)}  (scartate {len(skipped)})")
-    print(f"  scostamento massimo solido-vs-guscio: {worst_ratio:.3f}x "
+    print(f"\n=== VERDICT ===")
+    print(f"  valid configurations: {len(rows)}  (discarded {len(skipped)})")
+    print(f"  maximum solid-vs-shell deviation: {worst_ratio:.3f}x "
           f"({worst['plies']} ply, mesh {worst['nx']}x{worst['ny']})")
     if worst_ratio >= RATIO_GATE:
         verdict = 'shell'
-        print(f"  >= {RATIO_GATE:.0f}x: il denominatore del 298x PUO' essere il guscio "
-              f"validato -> il pannello (B) si rigenera in casa.")
+        print(f"  >= {RATIO_GATE:.0f}x: the denominator of the 298x CAN be the validated "
+              f"shell -> panel (B) is regenerated in house.")
     else:
         verdict = 'abaqus'
-        print(f"  << {RATIO_GATE:.0f}x: con ccx da solo il solido C3D8I NON sbaglia di "
-              f"ordini di grandezza contro il guscio validato.")
-        print(f"  -> l'ipotesi 'denominatore = guscio validato' e' FALSIFICATA: il 298x "
-              f"e' un rapporto ccx/Abaqus sul SOLIDO e il numero di Abaqus manca.")
-        print(f"  -> di conseguenza l'asse del pannello (B) e' corretto e sono il corpo "
-              f"del paper e la didascalia della Fig. 9 a dover essere corretti.")
+        print(f"  << {RATIO_GATE:.0f}x: with ccx alone the C3D8I solid is NOT off by "
+              f"orders of magnitude against the validated shell.")
+        print(f"  -> the hypothesis 'denominator = validated shell' is FALSIFIED: the 298x "
+              f"is a ccx/Abaqus ratio on the SOLID and the Abaqus number is missing.")
+        print(f"  -> consequently the axis of panel (B) is correct, and it is the body "
+              f"of the paper and the caption of Fig. 9 that must be corrected.")
 
     OUT.write_text(json.dumps({
-        'question': "pannello (B): il 298x e' ccx/Abaqus o ccx/guscio-validato?",
+        'question': "panel (B): is the 298x ccx/Abaqus or ccx/validated-shell?",
         'validation_deck': {'sequence': SEQ_REF, 'n_plies': len(SEQ_REF),
                             'thickness_mm': round(len(SEQ_REF) * 0.1, 3),
                             'paper_table7': PAPER_TABLE7, 'reproduced': got},
@@ -164,7 +164,7 @@ def main() -> None:
         'rows': rows, 'skipped': skipped,
         'worst_ratio': worst_ratio, 'verdict': verdict,
     }, indent=1))
-    print(f"\nscritto {OUT}")
+    print(f"\nwritten {OUT}")
 
 
 if __name__ == '__main__':

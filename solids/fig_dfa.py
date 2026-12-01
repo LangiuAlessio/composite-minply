@@ -57,8 +57,8 @@ def check_factorisation(S, idx, trans):
         for j, sym in trans[i]:
             if sym != a:
                 assert S[j] == (sym, 1), (
-                    f"fattorizzazione FALSA: delta(({a},{r}), {sym}) = {S[j]}, non ({sym},1). "
-                    "La figura a scatole non e' piu' lecita: ridisegnarla arco per arco."
+                    f"FALSE factorisation: delta(({a},{r}), {sym}) = {S[j]}, not ({sym},1). "
+                    "The box figure is no longer legitimate: redraw it arc by arc."
                 )
     return True
 
@@ -129,7 +129,7 @@ def emit_tikz(alpha):
     n = len(CYCLE)
     for a, b in pairs:
         ia, ib = rows[a], rows[b]
-        assert (ib - ia) % n in (1, n - 1), f"arco inatteso {a}->{b}: non adiacenti nel ciclo"
+        assert (ib - ia) % n in (1, n - 1), f"unexpected arc {a}->{b}: not adjacent in the cycle"
         ya, yb = ia * DY, ib * DY
         lb = label(b)
 
@@ -176,7 +176,7 @@ STANDALONE = r"""\documentclass[border=6pt]{standalone}
 
 def main():
     ap = argparse.ArgumentParser()
-    ap.add_argument("--pdf", action="store_true", help="compila l'anteprima con pdflatex")
+    ap.add_argument("--pdf", action="store_true", help="compile the preview with pdflatex")
     args = ap.parse_args()
 
     alpha = (0, 45, -45, 90)                     # RESTRICTED alphabet: 12 states
@@ -185,10 +185,10 @@ def main():
     (HERE / "fig_dfa.tex").write_text(tikz + "\n", encoding="utf-8")
     (HERE / "fig_dfa_standalone.tex").write_text(STANDALONE, encoding="utf-8")
 
-    print(f"stati            : {len(S)}  {S}")
-    print(f"archi trasversali: {len(pairs)}  {pairs}")
-    print(f"archi di run     : {len(alpha) * (MAXRUN - 1)}")
-    print("scritto          : fig_dfa.tex, fig_dfa_standalone.tex")
+    print(f"states           : {len(S)}  {S}")
+    print(f"cross arcs       : {len(pairs)}  {pairs}")
+    print(f"run arcs         : {len(alpha) * (MAXRUN - 1)}")
+    print("written          : fig_dfa.tex, fig_dfa_standalone.tex")
 
     if args.pdf:
         r = subprocess.run(
@@ -197,8 +197,8 @@ def main():
         )
         if r.returncode != 0:
             print(r.stdout[-3000:], file=sys.stderr)
-            sys.exit("pdflatex ha fallito")
-        print("compilato        : fig_dfa_standalone.pdf")
+            sys.exit("pdflatex failed")
+        print("compiled         : fig_dfa_standalone.pdf")
 
 
 if __name__ == "__main__":

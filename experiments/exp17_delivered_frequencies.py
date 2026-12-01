@@ -1,6 +1,6 @@
 """First natural frequency of the six DELIVERED stacking sequences.
 
-Closes a provenance gap found by the 2026-07-21 journal review (rilievo H8(i)): the
+Closes a provenance gap found by the 2026-07-21 journal review (finding H8(i)): the
 frequencies quoted in the caption of tab:feasible (617, 617 and 671 Hz for C1, C2 and C3)
 did not come from any script in this bundle. exp3 does not evaluate f1 at all -- see the
 WARNING in its own docstring -- and exp3b covers the axial case only. Every number in the

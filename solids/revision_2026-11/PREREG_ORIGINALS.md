@@ -6,7 +6,8 @@ index on five solid meshes; W3, frequency margin) and amended twice, before the 
 (A1 and A2, dated in the text). The copy shipped here is sanitised: the session tag, the manuscript number, a
 quoted planning decision on where to run, the names of the computing sites (replaced by the node labels of
 the records), a reference to an internal triage note and a leaf path are removed or neutralised. No number,
-hypothesis, threshold, arm or test is changed. The original can be requested from the corresponding author.
+hypothesis, threshold, arm or test is changed. From version 1.2.1 the copies are English translations of the sanitised Italian
+text shipped in version 1.2.0; the translation, too, changes no number, hypothesis, threshold, arm or test. The original can be requested from the corresponding author.
 
 | file | first commit (date) | last commit (date) | md5 of the original |
 |---|---|---|---|
