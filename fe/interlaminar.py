@@ -1,4 +1,4 @@
-"""Gold-standard interlaminar (delamination/peel) assessment for the RR composite panel.
+"""Gold-standard interlaminar (delamination/peel) assessment for the industrial composite panel.
 
 The naive point-max SZZ from a shell expansion is junk (free-edge interlaminar stresses are
 SINGULAR — Pipes-Pagano). The rigorous route:
@@ -18,19 +18,19 @@ SINGULAR — Pipes-Pagano). The rigorous route:
        Q = (<σzz>+/Zt)^2 + (<τxz>/S13)^2 + (<τyz>/S23)^2   ;  delamination onset if Q >= 1.
 
 This module builds the solid, runs ccx, recovers the interlaminar stresses, and returns Q + the
-recovered peak interlaminar stresses. Reuses the orthotropic `layer` material from the RR decks.
+recovered peak interlaminar stresses. Reuses the orthotropic `layer` material from the industrial decks.
 """
 from __future__ import annotations
 import os, re, subprocess, tempfile, shutil
 
-from fe.ccx_bin import CCX          # un solo default per il binario ccx (audit F12)
+from fe.ccx_bin import CCX          # a single default for the ccx binary (audit F12)
 LX, LY = 100.0, 50.0
 PLY_T = 0.1
-# Orthotropic ply: SINGLE SOURCE OF TRUTH nel registro, non ribattuta qui. Questo modulo era
-# la terza copia indipendente delle costanti (la prima e' il registro, la seconda era in
-# optimisers/constrained_search.py, gia' agganciata al registro il 26/08): un ritocco a una
-# delle copie faceva divergere IN SILENZIO il materiale del solido da quello del guscio, cioe'
-# Q, peel e i pannelli B/C dalla campagna. L'assert sotto pinna i byte del deck spediti finora.
+# Orthotropic ply: SINGLE SOURCE OF TRUTH in the registry, not re-typed here. This module was
+# the third independent copy of the constants (the first is the registry, the second was in
+# optimisers/constrained_search.py, already hooked to the registry on 26/08): a tweak to one
+# of the copies made the solid's material diverge SILENTLY from the shell's, i.e. Q, peel and
+# panels B/C from the campaign. The assert below pins the bytes of the decks shipped so far.
 from fe.materials import get_material
 _LAMINA = get_material("canale2018")
 E1, E2, NU12, G12 = _LAMINA["E1"], _LAMINA["E2"], _LAMINA["nu12"], _LAMINA["G12"]
@@ -58,7 +58,7 @@ def make_solid_deck(seq, axial, side, nx=20, ny=10, ply_t=None):
     nz = len(seq)
     ply_t = PLY_T if ply_t is None else ply_t
     nid = lambda i, j, k: (i * (ny + 1) + j) * (nz + 1) + k + 1
-    L = ["*HEADING", "rr solid interlaminar", "*NODE"]
+    L = ["*HEADING", "solid interlaminar", "*NODE"]
     for i in range(nx + 1):
         for j in range(ny + 1):
             for k in range(nz + 1):
@@ -140,17 +140,17 @@ def solid_buckling_factor(seq, axial, side, nx=20, ny=10, nbuck=2, ply_t=None):
 def _parse_stress_grid(frd, nx, ny, nz):
     """Return sig[i][j][k] = (sxx,syy,szz,sxy,syz,szx) on the (nx+1,ny+1,nz+1) node grid.
 
-    ⚠️ Questa funzione estraeva il numero del nodo con `int(line.split()[1])`, ed era SBAGLIATO
-    in un modo che non si annunciava. Il .frd di CalculiX e' a colonne fisse (1X,A2,I10,6E12.5):
-    un primo valore NEGATIVO riempie tutti i 12 caratteri del campo e si incolla al campo del
-    nodo, cosi' che `split()[1]` restituisce "2556-1.26360E-01", `int()` alza ValueError e la
-    riga veniva scartata con un `continue`. La cella restava lo 0.0 dell'inizializzazione, cioe'
-    uno sforzo perfettamente legittimo, che il recupero per equilibrio a valle consuma senza
-    accorgersene. In un blocco STRESS in compressione il primo valore e' sigma_xx: si perdevano
-    esattamente i nodi che contano. Misurato su un .frd reale del bundle: 0 nodi estratti su
-    50.000 dalle righe con primo valore negativo, contro 50.000 su 50.000 con lo slicing.
-    `fe/frd_parse._read_block` documentava gia' questo trap e lo evitava: questa era una copia
-    indipendente che non lo faceva. Ora la copia non esiste piu', si usa quella.
+    ⚠️ This function used to extract the node number with `int(line.split()[1])`, and it was WRONG
+    in a way that did not announce itself. The CalculiX .frd is fixed-column (1X,A2,I10,6E12.5):
+    a NEGATIVE first value fills all 12 characters of the field and sticks to the node
+    field, so that `split()[1]` returns "2556-1.26360E-01", `int()` raises ValueError and the
+    row was discarded with a `continue`. The cell stayed at the 0.0 of the initialisation, i.e.
+    a perfectly legitimate stress, which the downstream equilibrium recovery consumes without
+    noticing. In a compressive STRESS block the first value is sigma_xx: exactly the nodes that
+    matter were lost. Measured on a real .frd of the bundle: 0 nodes extracted out of
+    50,000 from the rows with a negative first value, against 50,000 out of 50,000 with slicing.
+    `fe/frd_parse._read_block` already documented this trap and avoided it: this was an
+    independent copy that did not. The copy no longer exists, that one is used.
     """
     from fe.frd_parse import _read_block, _skip_minus5
     nid = lambda i, j, k: (i * (ny + 1) + j) * (nz + 1) + k + 1
@@ -175,8 +175,8 @@ def _parse_stress_grid(frd, nx, ny, nz):
             a, b, c = inv[node]
             sig[a, b, c] = v[:6]
             seen += 1
-    # Copertura: se il blocco non copre la griglia, le celle mancanti resterebbero 0.0 e
-    # sarebbero indistinguibili da uno sforzo nullo misurato. Meglio fermarsi.
+    # Coverage: if the block does not cover the grid, the missing cells would stay 0.0 and
+    # would be indistinguishable from a measured zero stress. Better to stop.
     expected = len(inv)
     if seen != expected:
         raise RuntimeError(
@@ -186,20 +186,27 @@ def _parse_stress_grid(frd, nx, ny, nz):
     return sig
 
 
-def interlaminar(seq, axial, side, nx=20, ny=10):
+def interlaminar(seq, axial, side, nx=20, ny=10, timeout=900, d0s=None, solver=None):
     """Run the solid, recover interlaminar stresses by equilibrium, return the fracture-informed
-    delamination index Q and the recovered peak interlaminar stresses."""
+    delamination index Q and the recovered peak interlaminar stresses.
+    d0s: optional list of averaging distances; the result then also carries `by_d0` = {d0: {Q, peel, ilss,
+    band_rows}} from the SAME solve (the band is a post-processing choice). Defaults leave the output unchanged.
+    solver: optional ccx *STATIC solver (e.g. "ITERATIVE CHOLESKY"); the default (SPOOLES) segfaults
+    (signal 11, ~3 GB) on the 40x25 solid with both ccx 2.21 and 2.23 (16/11/2026)."""
     import numpy as np
     deck, nx, ny, nz = make_solid_deck(seq, axial, side, nx, ny)
+    if solver:
+        assert deck.count("*STEP\n*STATIC\n") == 1
+        deck = deck.replace("*STEP\n*STATIC\n", f"*STEP\n*STATIC,SOLVER={solver}\n")
     d = tempfile.mkdtemp()
     try:
         open(d + "/job.inp", "w").write(deck)
-        r = subprocess.run([CCX, "-i", "job"], cwd=d, capture_output=True, text=True, timeout=900,
+        r = subprocess.run([CCX, "-i", "job"], cwd=d, capture_output=True, text=True, timeout=timeout,
                            env={**os.environ, "OMP_NUM_THREADS": "1"})  # ccx<2.21 threaded solve unsafe
         frd = open(d + "/job.frd").read() if os.path.exists(d + "/job.frd") else ""
-        # Il returncode e lo stderr non erano controllati: un .frd PARZIALE, non vuoto e senza
-        # "ERROR" in stdout, passava il gate e finiva nel parser, dove i nodi mancanti valevano
-        # zero. Ora un guasto e' un guasto, e porta con se' abbastanza per capirlo.
+        # The returncode and stderr were not checked: a PARTIAL .frd, non-empty and without
+        # "ERROR" in stdout, passed the gate and ended up in the parser, where the missing nodes were
+        # zero. Now a failure is a failure, and it carries enough information to understand it.
         if r.returncode != 0 or "ERROR" in r.stdout or not frd:
             return {"error": "ccx", "returncode": r.returncode,
                     "log": r.stdout[-400:], "stderr": (r.stderr or "")[-400:]}
@@ -235,16 +242,17 @@ def interlaminar(seq, axial, side, nx=20, ny=10):
                                                  + dtxz_dx[:, :, k-1]+dtyz_dy[:, :, k-1]) * dz
         # AVERAGED (fracture-informed) criterion: average over a band d0 from the free edges
         # (y=0 and y=LY are the free edges; the clamped x=0 and loaded x=LX are not free).
-        jband = max(1, int(D0 / dy))
-        edge = np.r_[0:jband + 1, ny - jband:ny + 1]
-        # AVERAGE over the characteristic edge band (mesh-CONVERGENT, unlike the singular point
-        # max), keeping the through-thickness profile; then take the worst ply interface.
-        szz_avg = np.maximum(szz[1:nx, edge, :].mean(axis=(0, 1)), 0.0)   # per-interface, >=0
-        txz_avg = np.abs(txz[1:nx, edge, :]).mean(axis=(0, 1))
-        tyz_avg = np.abs(tyz[1:nx, edge, :]).mean(axis=(0, 1))
-        peel = float(szz_avg.max())
-        ilss = float(np.sqrt(txz_avg**2 + tyz_avg**2).max())
-        Q = float(((szz_avg/ZT)**2 + (txz_avg/S13)**2 + (tyz_avg/S23)**2).max())
+        def band(d0):
+            jband = max(1, int(d0 / dy))
+            edge = np.r_[0:jband + 1, ny - jband:ny + 1]
+            # AVERAGE over the characteristic edge band (mesh-CONVERGENT, unlike the singular point
+            # max), keeping the through-thickness profile; then take the worst ply interface.
+            szz_avg = np.maximum(szz[1:nx, edge, :].mean(axis=(0, 1)), 0.0)   # per-interface, >=0
+            txz_avg = np.abs(txz[1:nx, edge, :]).mean(axis=(0, 1))
+            tyz_avg = np.abs(tyz[1:nx, edge, :]).mean(axis=(0, 1))
+            return (float(szz_avg.max()), float(np.sqrt(txz_avg**2 + tyz_avg**2).max()),
+                    float(((szz_avg/ZT)**2 + (txz_avg/S13)**2 + (tyz_avg/S23)**2).max()), edge, jband)
+        peel, ilss, Q, edge, _ = band(D0)
         # check free-surface BC was respected (recovered tau ~ 0 at k=0 and k=nz)
         bc = float(max(np.max(np.abs(txz[:, :, 0])), np.max(np.abs(txz[:, :, nz]))))
         # The NAIVE peel: the point maximum of the recovered sigma_zz on the free edge, i.e. what
@@ -255,7 +263,9 @@ def interlaminar(seq, axial, side, nx=20, ny=10):
         peel_point = float(np.maximum(szz[:, edge, :], 0.0).max())
         return {"disp": disp, "peel": peel, "ilss": ilss, "Q": Q, "delam": Q >= 1.0,
                 "bc_resid": bc, "nz": nz, "peel_point": peel_point,
-                "mesh": {"nx": nx, "ny": ny, "nz": nz}}
+                "mesh": {"nx": nx, "ny": ny, "nz": nz},
+                **({"by_d0": {d0: dict(zip(("peel", "ilss", "Q"), b[:3]), band_rows=b[4])
+                              for d0, b in ((d0, band(d0)) for d0 in d0s)}} if d0s else {})}
     finally:
         shutil.rmtree(d, ignore_errors=True)
 
@@ -263,9 +273,9 @@ def interlaminar(seq, axial, side, nx=20, ny=10):
 if __name__ == "__main__":
     import sys, json
     seq = [int(x) for x in sys.argv[1].split(",")] if len(sys.argv) > 1 else [0, 45, -45, 90] * 6
-    # NB: questi sono i carichi del CASO DEMO STORICO (il vecchio fattore 0.44), non quelli
-    # della campagna: exp10/exp10b li usano deliberatamente e lo documentano, questo __main__ e'
-    # solo una prova manuale del modulo. Il default divergente di LOAD_SCALE fra i moduli e'
-    # stato eliminato il 26/08 (DEFAULT_LOAD_SCALE in optimisers/constrained_search.py); qui il
-    # numero resta scritto in chiaro apposta, per non far credere che segua quella costante.
+    # NB: these are the loads of the HISTORICAL DEMO CASE (the old 0.44 factor), not those of the
+    # campaign: exp10/exp10b use them deliberately and document it; this __main__ is
+    # only a manual test of the module. The divergent default of LOAD_SCALE between modules was
+    # eliminated on 26/08 (DEFAULT_LOAD_SCALE in optimisers/constrained_search.py); here the
+    # number is deliberately left written out, so as not to suggest that it follows that constant.
     print(json.dumps(interlaminar(seq, axial=-20000*0.44, side=5000*0.44), indent=2))

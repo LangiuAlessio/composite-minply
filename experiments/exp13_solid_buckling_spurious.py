@@ -1,52 +1,52 @@
-"""Il 298x del pannello (B) e' LOCKING del C3D8I o un AUTOVALORE SPURIO?
+"""Is the 298x of panel (B) C3D8I LOCKING or a SPURIOUS EIGENVALUE?
 
-Il paper attribuisce il 298x al tipo di elemento ("element-type mis-prediction: a thin or
-under-resolved C3D8I solid mis-predicts buckling by orders of magnitude"). Ma il numeratore
-di quel rapporto e' un ccx **~1.0**, che e' esattamente la firma che il pannello **(A)** della
-stessa figura usa per dimostrare che un autovalore e' SPURIO, e che le note interne
-(the development log) chiamano "the recurring ~1.0 spurious
-eigenvalue". Le due spiegazioni non sono la stessa cosa:
+The paper attributes the 298x to the element type ("element-type mis-prediction: a thin or
+under-resolved C3D8I solid mis-predicts buckling by orders of magnitude"). But the numerator
+of that ratio is a ccx **~1.0**, which is exactly the signature that panel **(A)** of the
+same figure uses to show that an eigenvalue is SPURIOUS, and that the internal notes
+(the development log) call "the recurring ~1.0 spurious
+eigenvalue". The two explanations are not the same thing:
 
-  * LOCKING          -> l'autovalore e' vero ma calcolato su una rigidezza sbagliata: e' un
-                        numero fisico, quindi SCALA col carico di riferimento e si RILASSA
-                        raffinando lo spessore;
-  * AUTOVALORE SPURIO -> il numero non e' l'autovalore del problema posto: non scala, non si
-                        rilassa, e resta inchiodato a ~1.0 qualunque cosa gli si faccia.
+  * LOCKING          -> the eigenvalue is true but computed on a wrong stiffness: it is a
+                        physical number, hence it SCALES with the reference load and RELAXES
+                        when the thickness is refined;
+  * SPURIOUS EIGENVALUE -> the number is not the eigenvalue of the posed problem: it does not scale, does not
+                        relax, and stays pinned at ~1.0 whatever is done to it.
 
-Un autovalore di buckling lineare e' definito da (K + lambda*Kg) v = 0 con Kg assemblato dal
-carico di riferimento: **raddoppiando il carico l'autovalore deve dimezzarsi**, sempre. E' un
-requisito di definizione, non un'aspettativa numerica. Questo e' il discriminante.
+A linear buckling eigenvalue is defined by (K + lambda*Kg) v = 0 with Kg assembled from the
+reference load: **doubling the load the eigenvalue must halve**, always. It is a
+requirement of the definition, not a numerical expectation. This is the discriminant.
 
-DECK: il crop a 3 ply (0.3 mm) di `crop_layers(text, k=3)`, il sotto-modello a 928 nodi tagliato
-per stare sotto il limite di 1000 nodi di Abaqus Learning Edition — cioe' il deck su cui il 298x
-e' stato misurato (ccx ~1.0 vs Abaqus 0.00336).
+DECK: the 3-ply crop (0.3 mm) of `crop_layers(text, k=3)`, the 928-node sub-model cut
+to stay under the 1000-node limit of the Abaqus edition used — i.e. the deck on which the 298x
+was measured (ccx ~1.0 vs Abaqus 0.00336).
 
-CANARINI (criterio fissato prima di guardare i risultati):
-  1. CONTROLLO POSITIVO — il guscio validato e il solido pieno a 60 ply, che sappiamo sani,
-     DEVONO scalare col carico entro l'1%. Se non scalano loro, non e' il crop a essere malato:
-     e' la misura, e il verdetto va buttato.
-  2. Il valore di Abaqus (0.00336) deve restare entro un fattore 10 dallo scaling t^3 dal
-     pannello pieno, altrimenti non e' lui il riferimento sano e il confronto non ha un verso.
+CANARIES (criterion fixed before looking at the results):
+  1. POSITIVE CONTROL — the validated shell and the full 60-ply solid, which we know to be sound,
+     MUST scale with the load within 1%. If they do not scale, it is not the crop that is sick:
+     it is the measurement, and the verdict must be thrown away.
+  2. The Abaqus value (0.00336) must stay within a factor of 10 of the t^3 scaling from the
+     full panel, otherwise it is not the sound reference and the comparison has no direction.
 
-VERDETTO (soglia pre-registrata, POI CORRETTA — vedi nota).
-  Discriminante: la dispersione dell'INVARIANTE BF*|carico|, che per un autovalore vero e'
-  costante per definizione.
-  * dispersione > 100%  -> il numero non e' l'autovalore del problema posto: SPURIO;
-  * dispersione < 100%  -> e' un autovalore vero su una rigidezza sbagliata: LOCKING.
+VERDICT (pre-registered threshold, THEN CORRECTED — see note).
+  Discriminant: the dispersion of the INVARIANT BF*|load|, which for a true eigenvalue is
+  constant by definition.
+  * dispersion > 100%  -> the number is not the eigenvalue of the posed problem: SPURIOUS;
+  * dispersion < 100%  -> it is a true eigenvalue on a wrong stiffness: LOCKING.
 
-  ⚠️ NOTA DI ONESTA' (2026-07-20). La prima stesura metteva il gate sulla dispersione del BF
-  GREZZO ("< 10% => spurio"), ed era MAL POSTA: il BF grezzo di un modello SANO varia di ~99900%
-  su un range di carico di 1000x, quindi quel test classificava "locking" qualunque cosa variasse
-  piu' del 10% -- incluso un numero che varia del 28% mentre il carico varia di 1000x, cioe' un
-  numero praticamente invariante. Il gate e' stato riscritto sull'invariante DOPO aver visto i
-  dati. Lo si dichiara perche' cambiare una soglia a valle della misura e' esattamente il modo in
-  cui si fabbrica un risultato; qui e' difendibile solo perche' (a) la quantita' giusta era gia'
-  calcolata e stampata nella prima esecuzione, non e' stata cercata dopo, e (b) la separazione fra
-  sano e malato e' di CINQUE ordini di grandezza (0.00% e 0.72% sui controlli, 94539% sul crop),
-  quindi nessuna scelta ragionevole di soglia cambia il verdetto. Se un domani questi numeri si
-  avvicinassero, il verdetto andrebbe rifatto, non ritarato.
+  ⚠️ NOTE OF HONESTY (2026-07-20). The first draft put the gate on the dispersion of the RAW
+  BF ("< 10% => spurious"), and it was ILL-POSED: the raw BF of a SOUND model varies by ~99900%
+  over a load range of 1000x, so that test classified as "locking" anything that varied
+  more than 10% -- including a number that varies by 28% while the load varies by 1000x, i.e. a
+  practically invariant number. The gate was rewritten on the invariant AFTER seeing the
+  data. This is declared because changing a threshold downstream of the measurement is exactly the way
+  a result is fabricated; here it is defensible only because (a) the right quantity was already
+  computed and printed in the first run, it was not searched for afterwards, and (b) the separation between
+  sound and sick is of FIVE orders of magnitude (0.00% and 0.72% on the controls, 94539% on the crop),
+  so no reasonable choice of threshold changes the verdict. If one day these numbers
+  came close, the verdict would have to be redone, not recalibrated.
 
-Uso:  CCX_BIN=ccx_2.21 PYTHONPATH=$PWD python3 experiments/exp13_solid_buckling_spurious.py
+Usage:  CCX_BIN=ccx_2.21 PYTHONPATH=$PWD python3 experiments/exp13_solid_buckling_spurious.py
 """
 from __future__ import annotations
 import json
@@ -63,16 +63,16 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 import optimisers.constrained_search as R                              # noqa: E402
 from fe.interlaminar import CCX, PLY_T, make_solid_buckle_deck, solid_buckling_factor  # noqa: E402
 
-FULL = [0, 45, -45, 90] * 15      # pannello di validazione, 60 ply / 6.0 mm
-CROP3 = FULL[:3]                  # crop_layers(k=3): 3 ply / 0.3 mm, il deck del 298x
-ABAQUS_CROP_BF = 0.00336          # Abaqus LE su un nodo di calcolo (development log)
+FULL = [0, 45, -45, 90] * 15      # validation panel, 60 plies / 6.0 mm
+CROP3 = FULL[:3]                  # crop_layers(k=3): 3 plies / 0.3 mm, the deck of the 298x
+ABAQUS_CROP_BF = 0.00336          # Abaqus on a compute node (development log)
 LOADS = [-1000.0, -100.0, -10.0, -1.0]
-INVARIANCE_GATE = 100.0           # % di dispersione dell'invariante BF*|carico| sopra cui e' spurio
+INVARIANCE_GATE = 100.0           # % dispersion of the invariant BF*|load| above which it is spurious
 OUT = Path(__file__).resolve().parents[1] / 'data' / 'exp13_solid_buckling_spurious.json'
 
 
 def all_factors(seq, axial, nx=20, ny=10, nbuck=10, ply_t=None):
-    """Tutti gli autovalori di buckling restituiti da ccx, non solo il primo."""
+    """All the buckling eigenvalues returned by ccx, not just the first."""
     deck, *_ = make_solid_buckle_deck(seq, axial, 0.0, nx, ny, nbuck, ply_t)
     d = tempfile.mkdtemp()
     try:
@@ -86,8 +86,8 @@ def all_factors(seq, axial, nx=20, ny=10, nbuck=10, ply_t=None):
 
 
 def scaling(label, fn):
-    """BF a carichi decrescenti + dispersione dell'invariante BF*|carico| (che per un
-    autovalore vero e' costante)."""
+    """BF at decreasing loads + dispersion of the invariant BF*|load| (which for a true
+    eigenvalue is constant)."""
     rows, inv = [], []
     for ax in LOADS:
         bf = fn(ax)
@@ -154,7 +154,7 @@ def main() -> None:
     print(f"    {[round(v, 4) for v in spec[:10]]}")
     res['crop_spectrum'] = spec
 
-    # --- verdetto -------------------------------------------------------------------
+    # --- verdict --------------------------------------------------------------------
     crop_spread = res['solid_crop3']['invariant_spread_pct']
     print('\n=== VERDETTO ===')
     print(f"  dispersione dell'invariante BF*|carico|:")
@@ -163,11 +163,11 @@ def main() -> None:
     print(f"    crop 3 ply   {crop_spread:12.2f}%   <-- il deck del 298x")
     print(f"  (il carico varia di 1000x; il BF del crop varia solo del "
           f"{res['solid_crop3']['bf_spread_pct']:.1f}%, cioe' e' quasi invariante)")
-    # Gate scritto in forma NEGATA apposta: `nan > GATE` e' False, quindi con la forma
-    # diretta una misura del crop completamente fallita (tutti i solid_buckling_factor a
-    # None -> spread NaN) cadeva sul ramo 'locking', cioe' emetteva DA ZERO DATI proprio
-    # la spiegazione che questo esperimento esiste per mettere alla prova. Cosi' il NaN
-    # cade sul lato 'spurious'/errore, come gia' fa il canarino a inizio file.
+    # Gate deliberately written in NEGATED form: `nan > GATE` is False, so with the
+    # direct form a completely failed crop measurement (all solid_buckling_factor
+    # None -> spread NaN) fell on the 'locking' branch, i.e. it emitted FROM ZERO DATA exactly
+    # the explanation that this experiment exists to put to the test. This way the NaN
+    # falls on the 'spurious'/error side, as the canary at the top of the file already does.
     if not (crop_spread <= INVARIANCE_GATE):
         verdict = 'spurious'
         print(f"  > {INVARIANCE_GATE:.0f}%: il numero NON e' l'autovalore del problema posto. Un")

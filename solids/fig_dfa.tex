@@ -1,0 +1,62 @@
+\begin{tikzpicture}[
+    >=Latex, node distance=0pt,
+    st/.style={circle, draw, minimum size=9.5mm, inner sep=0pt, font=\small},
+    acc/.style={st, double, double distance=1pt},
+    grp/.style={rounded corners=3pt, draw=black!35, dashed, inner sep=4.5pt},
+    cross/.style={->, thick, black!70, rounded corners=4pt},
+    run/.style={->, thick},
+    lbl/.style={font=\footnotesize, inner sep=1.5pt, fill=white},
+  ]
+
+  %% --- states: (angle, run length). Row = angle, column = run. ---
+  %% The states at run 1 (double circle) are ALL AND ONLY the initial and accepting
+  %% states: initial because the first ply always opens a run, accepting
+  %% because the mirror duplicates the last ply and an admissible half-stack must
+  %% therefore end with run 1. There are four of them, and the caption says so: that is why
+  %% there is no entry arrow, which here would just be one more arc on top of
+  %% the cross ones.
+  \node[acc] (s01) at (0.00,-0.00) {$0^\circ$$_{1}$};
+  \node[st] (s02) at (2.70,-0.00) {$0^\circ$$_{2}$};
+  \node[st] (s03) at (5.40,-0.00) {$0^\circ$$_{3}$};
+  \node[acc] (s11) at (0.00,-2.15) {$45^\circ$$_{1}$};
+  \node[st] (s12) at (2.70,-2.15) {$45^\circ$$_{2}$};
+  \node[st] (s13) at (5.40,-2.15) {$45^\circ$$_{3}$};
+  \node[acc] (s21) at (0.00,-4.30) {$90^\circ$$_{1}$};
+  \node[st] (s22) at (2.70,-4.30) {$90^\circ$$_{2}$};
+  \node[st] (s23) at (5.40,-4.30) {$90^\circ$$_{3}$};
+  \node[acc] (s31) at (0.00,-6.45) {$-45^\circ$$_{1}$};
+  \node[st] (s32) at (2.70,-6.45) {$-45^\circ$$_{2}$};
+  \node[st] (s33) at (5.40,-6.45) {$-45^\circ$$_{3}$};
+
+  %% --- run arcs: same ply repeated, the counter advances. ---
+  %% The run stops at 3: the quadruple aaaa is the forbidden factor.
+  \draw[run] (s01) -- node[lbl, above] {$0^\circ$} (s02);
+  \draw[run] (s02) -- node[lbl, above] {$0^\circ$} (s03);
+  \draw[run] (s11) -- node[lbl, above] {$45^\circ$} (s12);
+  \draw[run] (s12) -- node[lbl, above] {$45^\circ$} (s13);
+  \draw[run] (s21) -- node[lbl, above] {$90^\circ$} (s22);
+  \draw[run] (s22) -- node[lbl, above] {$90^\circ$} (s23);
+  \draw[run] (s31) -- node[lbl, above] {$-45^\circ$} (s32);
+  \draw[run] (s32) -- node[lbl, above] {$-45^\circ$} (s33);
+
+  %% --- boxes per angle: the three run lengths of one same angle. ---
+  %% Groupable because delta((a,r), b) = (b,1) for EVERY r (verified in
+  %% fig_dfa.py::check_factorisation): one arc leaving the box stands for three.
+  \node[grp, fit=(s01)(s03)] (box0) {};
+  \node[grp, fit=(s11)(s13)] (box1) {};
+  \node[grp, fit=(s21)(s23)] (box2) {};
+  \node[grp, fit=(s31)(s33)] (box3) {};
+
+  %% --- cross arcs: change of angle, the run restarts from 1. ---
+  %% The arcs between angles 90 degrees apart (0-90 and 45--45) are missing: they are the forbidden
+  %% factors of length 2, i.e. the disorientation rule.
+  \draw[cross] (box0.west) -- (-1.15,-0.00) -- node[lbl, pos=0.5] {$45^\circ$} (-1.15,-2.15) -- (s11.west);
+  \draw[cross] (box0.east) -- (8.35,-0.00) -- node[lbl, pos=0.5] {$-45^\circ$} (8.35,-7.52) -- (0,-7.52) -- (s31.south);
+  \draw[cross] (box1.east) -- (6.55,-2.15) -- node[lbl, pos=0.5] {$0^\circ$} (6.55,-1.07) -- (0,-1.07) -- (s01.south);
+  \draw[cross] (box1.west) -- (-1.75,-2.15) -- node[lbl, pos=0.5] {$90^\circ$} (-1.75,-4.30) -- (s21.west);
+  \draw[cross] (box2.east) -- (7.15,-4.30) -- node[lbl, pos=0.5] {$45^\circ$} (7.15,-3.22) -- (0,-3.22) -- (s11.south);
+  \draw[cross] (box2.west) -- (-2.35,-4.30) -- node[lbl, pos=0.5] {$-45^\circ$} (-2.35,-6.45) -- (s31.west);
+  \draw[cross] (box3.west) -- (-2.95,-6.45) -- node[lbl, pos=0.5] {$0^\circ$} (-2.95,1.07) -- (0,1.07) -- (s01.north);
+  \draw[cross] (box3.east) -- (7.75,-6.45) -- node[lbl, pos=0.5] {$90^\circ$} (7.75,-5.38) -- (0,-5.38) -- (s21.south);
+
+\end{tikzpicture}

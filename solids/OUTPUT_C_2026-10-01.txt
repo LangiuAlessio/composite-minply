@@ -1,0 +1,59 @@
+HC1  first laminate at N-2 that passes the full screen (recorded laminates, best BLF first, up to 40)
+  S8 c1_axial N=46: tried 1, FOUND BLF 4.4875 f1 604.0 Hz
+      GA-G  : 0/20 runs recorded a laminate that passed
+      ACO-G : 0/20 runs recorded a laminate that passed
+      PSO-G : 0/20 runs recorded a laminate that passed
+      DGA-F : 0/20 runs recorded a laminate that passed
+      DGA-D : 0/20 runs recorded a laminate that passed
+      LP-D  : 20/20 runs recorded a laminate that passed
+      LP-GA : 20/20 runs recorded a laminate that passed
+  S8 c3_combo N=52: tried 1, FOUND BLF 4.1271 f1 643.2 Hz
+      GA-G  : 0/20 runs recorded a laminate that passed
+      ACO-G : 0/20 runs recorded a laminate that passed
+      PSO-G : 0/20 runs recorded a laminate that passed
+      DGA-F : 0/20 runs recorded a laminate that passed
+      DGA-D : 0/20 runs recorded a laminate that passed
+      LP-D  : 0/20 runs recorded a laminate that passed
+      LP-GA : 1/20 runs recorded a laminate that passed
+
+HC2  LP-D, LP-GA vs GA-G, ACO-G (Mann-Whitney two-sided, p = max(asymptotic, permutation), Holm over 8)
+  S8 c1_axial N=46
+      LP-D   vs GA-G   M2' : median 1 vs 26   p_Holm 0.0004
+      LP-D   vs GA-G   M4  : median 4.487 vs 4.445   p_Holm 0.0004
+      LP-D   vs ACO-G  M2' : median 1 vs 97   p_Holm 0.0004
+      LP-D   vs ACO-G  M4  : median 4.487 vs 4.354   p_Holm 0.0004
+      LP-GA  vs GA-G   M2' : median 1 vs 26   p_Holm 0.0004
+      LP-GA  vs GA-G   M4  : median 4.487 vs 4.445   p_Holm 0.0004
+      LP-GA  vs ACO-G  M2' : median 1 vs 97   p_Holm 0.0004
+      LP-GA  vs ACO-G  M4  : median 4.487 vs 4.354   p_Holm 0.0004
+  S8 c3_combo N=52
+      LP-D   vs GA-G   M2' : median 1 vs 480.5   p_Holm 0.0004
+      LP-D   vs GA-G   M4  : median 4.124 vs 4.027   p_Holm 0.0004
+      LP-D   vs ACO-G  M2' : median 1 vs 130   p_Holm 0.0004
+      LP-D   vs ACO-G  M4  : median 4.124 vs 4.098   p_Holm 0.0004
+      LP-GA  vs GA-G   M2' : median 1 vs 480.5   p_Holm 0.0004
+      LP-GA  vs GA-G   M4  : median 4.124 vs 4.027   p_Holm 0.0004
+      LP-GA  vs ACO-G  M2' : median 1 vs 130   p_Holm 0.0004
+      LP-GA  vs ACO-G  M4  : median 4.124 vs 4.098   p_Holm 0.0004
+
+HC3  final best (M4) as % of the LP bound with cuts
+  S8 c1_axial N=46: bound 4.4899
+      GA-G  : median 4.4453 (99.0%)  max 4.4715 (99.6%)  reach BLF>=4 20/20, median evals to it 26, gen 0.28 ms
+      ACO-G : median 4.3538 (97.0%)  max 4.4844 (99.9%)  reach BLF>=4 20/20, median evals to it 97, gen 0.10 ms
+      PSO-G : median 4.4009 (98.0%)  max 4.4874 (99.9%)  reach BLF>=4 20/20, median evals to it 58, gen 0.10 ms
+      DGA-F : median 4.2259 (94.1%)  max 4.3886 (97.7%)  reach BLF>=4 20/20, median evals to it 74, gen 193.38 ms
+      DGA-D : median 4.1658 (92.8%)  max 4.3081 (96.0%)  reach BLF>=4 20/20, median evals to it 233, gen 0.18 ms
+      LP-D  : median 4.4875 (99.9%)  max 4.4875 (99.9%)  reach BLF>=4 20/20, median evals to it 1, gen 0.12 ms
+      LP-GA : median 4.4875 (99.9%)  max 4.4875 (99.9%)  reach BLF>=4 20/20, median evals to it 1, gen 0.26 ms
+  S8 c3_combo N=52: bound 4.1295
+      GA-G  : median 4.0274 (97.5%)  max 4.0866 (99.0%)  reach BLF>=4 11/20, median evals to it 480, gen 0.34 ms
+      ACO-G : median 4.0978 (99.2%)  max 4.1163 (99.7%)  reach BLF>=4 20/20, median evals to it 130, gen 0.12 ms
+      PSO-G : median 4.1041 (99.4%)  max 4.1176 (99.7%)  reach BLF>=4 20/20, median evals to it 121, gen 0.13 ms
+      DGA-F : median 3.8961 (94.3%)  max 4.0023 (96.9%)  reach BLF>=4 1/20, median evals to it 689, gen 156.22 ms
+      DGA-D : median 3.8665 (93.6%)  max 3.9867 (96.5%)  reach BLF>=4 0/20, median evals to it 689, gen 0.22 ms
+      LP-D  : median 4.1238 (99.9%)  max 4.1269 (99.9%)  reach BLF>=4 20/20, median evals to it 1, gen 0.15 ms
+      LP-GA : median 4.1239 (99.9%)  max 4.1271 (99.9%)  reach BLF>=4 20/20, median evals to it 1, gen 0.26 ms
+
+HC4  LP-V (rounded relaxed optimum, one evaluation)
+  S8|c1_axial N=46: BLF 4.4839, f1 603.7 Hz, feasible True
+  S8|c3_combo N=52: BLF 4.1225, f1 637.4 Hz, feasible True

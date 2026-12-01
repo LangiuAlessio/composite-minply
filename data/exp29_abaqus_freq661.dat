@@ -20,7 +20,7 @@
 
 
   *heading
-          rr shell optimiser candidate                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                    
+             shell optimiser candidate                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                    
   *material, name=LAYER
   *elastic, type=ENGINEERINGCONSTANTS
   *density
@@ -74,7 +74,7 @@
    Abaqus Learning Edition 2026                                  Date 26-ago-2026   Time 12:14:08
    
 
-     rr shell optimiser candidate                                                              STEP    1  INCREMENT    1
+        shell optimiser candidate                                                              STEP    1  INCREMENT    1
                                                                                           TIME COMPLETED IN THIS STEP   0.00    
 
 

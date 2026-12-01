@@ -1,0 +1,38 @@
+{
+ "host": "node02",
+ "rows": [
+  {
+   "case": "c1_axial",
+   "relaxed": 1.910435,
+   "production": 1.910435,
+   "f1_relaxed": 389.5604,
+   "f1_production": 389.5604
+  },
+  {
+   "case": "c2_side",
+   "relaxed": 2.115603,
+   "production": 2.115603,
+   "f1_relaxed": 329.1436,
+   "f1_production": 329.1436
+  },
+  {
+   "case": "c3_combo",
+   "relaxed": 1.364871,
+   "production": 1.364871,
+   "f1_relaxed": 374.7274,
+   "f1_production": 374.7274
+  },
+  {
+   "case": "c1_axial",
+   "relaxed": 2.859743,
+   "production": 2.859743,
+   "f1_relaxed": 478.1496,
+   "f1_production": 478.1496
+  }
+ ],
+ "max_rel_diff": 0.0,
+ "bite": {
+  "shear": 2.597818,
+  "sign_flipped": 2.15285
+ }
+}

@@ -1,29 +1,29 @@
-"""Panel (C), lato GUSCIO: la peel di bordo libero e' SINGOLARE anche sull'espansione S8R.
+"""Panel (C), SHELL side: the free-edge peel is SINGULAR on the S8R expansion too.
 
-Companion di exp10_peel_mesh_sweep.py. Quello fa la curva sul SOLIDO 3D
-(`fe.interlaminar`, gia' parametrizzato in nx,ny,nz). Questo fa la curva ROSSA
-del pannello (C) come e' realmente nella figura pubblicata: il point-max di |SZZ|
-dall'ESPANSIONE DEL GUSCIO S8R, cioe' `peel_max` di
-`optimisers.constrained_search.static_metrics` -- la quantita' che il docstring
-di quel modulo chiama "an ESTIMATE ... junk", e che a 20x10 vale 45.06 MPa
-(dentro il range dei punti rossi pubblicati [9.8 .. 62]).
+Companion of exp10_peel_mesh_sweep.py. That one does the curve on the 3D SOLID
+(`fe.interlaminar`, already parametrised in nx,ny,nz). This one does the RED curve
+of panel (C) as it really is in the published figure: the point-max of |SZZ|
+from the S8R SHELL EXPANSION, i.e. `peel_max` of
+`optimisers.constrained_search.static_metrics` -- the quantity that the docstring
+of that module calls "an ESTIMATE ... junk", and which at 20x10 is 45.06 MPa
+(inside the range of the published red points [9.8 .. 62]).
 
-Perche' esiste (2026-07-20): finche' la mesh del guscio stava nelle
-costanti di modulo `NX, NY` (grid `_ID/_NODES/_ELEMS` congelato a import-time
-mentre clamp/tip ricalcolavano dai runtime NX,NY), cambiarla faceva morire il
-deck con "division by zero" (`tip` vuoto -> `sum/len(tip)`). Ora `make_ccx_deck`
-accetta `mesh=(nx,ny[,lx,ly])` e ricostruisce l'INTERO grid coerente; mesh=None
-resta byte-identical alla campagna pubblicata. Questo script sfrutta il fix.
+Why it exists (2026-07-20): as long as the shell mesh lived in the
+module constants `NX, NY` (grid `_ID/_NODES/_ELEMS` frozen at import time
+while clamp/tip recomputed from the runtime NX,NY), changing it made the deck die
+with "division by zero" (empty `tip` -> `sum/len(tip)`). Now `make_ccx_deck`
+accepts `mesh=(nx,ny[,lx,ly])` and rebuilds the WHOLE consistent grid; mesh=None
+stays byte-identical to the published campaign. This script exploits the fix.
 
-Due canarini:
-  (1) REGRESSIONE: il deck di default (mesh=None) deve riprodurre gli hash del
-      deck pre-refactor (buckling e statico), altrimenti il fix ha cambiato la
-      campagna e i numeri del paper non sono piu' quelli.
-  (2) FIGURA: il point-max del guscio deve DIVERGERE col raffinamento (>3x),
-      altrimenti il pannello (C) non dice piu' quel che la didascalia afferma.
+Two canaries:
+  (1) REGRESSION: the default deck (mesh=None) must reproduce the hashes of the
+      pre-refactor deck (buckling and static), otherwise the fix has changed the
+      campaign and the numbers of the paper are no longer those.
+  (2) FIGURE: the shell point-max must DIVERGE with refinement (>3x),
+      otherwise panel (C) no longer says what the caption states.
 
-Uso (su un nodo di calcolo, non sul laptop):
-  ./code/run_on_head.sh experiments.exp10b_shell_peel_mesh_sweep
+Usage (on a compute node, not on a local machine):
+  ./code/run_remote.sh experiments.exp10b_shell_peel_mesh_sweep
 """
 from __future__ import annotations
 import hashlib
@@ -36,14 +36,14 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 from optimisers.constrained_search import (  # noqa: E402
     make_ccx_deck, make_ccx_static_deck, static_metrics, CASES)
 
-# --- caso fisico: stesso di exp10, cosi' guscio (rosso) e solido (verde) sono lo
-#     STESSO carico valutato in due modi, non due esperimenti scollegati.
-SEQ = [0, 45, -45, 90] * 6            # 24 ply, il default documentato del modulo
+# --- physical case: same as exp10, so shell (red) and solid (green) are the
+#     SAME load evaluated in two ways, not two unrelated experiments.
+SEQ = [0, 45, -45, 90] * 6            # 24 plies, the documented default of the module
 AXIAL, SIDE = -20000 * 0.44, 5000 * 0.44
 SLOAD = dict(axial=AXIAL, side=SIDE, torsion=0.)
-MESHES = [(10, 6), (20, 10), (30, 16), (40, 20)]     # stesse mesh di exp10
+MESHES = [(10, 6), (20, 10), (30, 16), (40, 20)]     # same meshes as exp10
 
-# --- canary di regressione: hash del deck di default catturati PRIMA del refactor
+# --- regression canary: hashes of the default deck captured BEFORE the refactor
 #     (seq=[0,45,-45,90]*6, case=CASES['c3_combo'], mesh=None). 
 BASELINE = dict(
     seq=[0, 45, -45, 90] * 6, case='c3_combo',
@@ -70,13 +70,13 @@ def main() -> None:
     _regression_canary()
     rows = []
     for nx, ny in MESHES:
-        m = static_metrics((SEQ, SLOAD, (nx, ny)))          # <-- il 3o elemento e' la mesh
-        pm = m.get('peel_max', float('inf'))     # su errore static_metrics ritorna inf SENZA la chiave
+        m = static_metrics((SEQ, SLOAD, (nx, ny)))          # <-- the 3rd element is the mesh
+        pm = m.get('peel_max', float('inf'))     # on error static_metrics returns inf WITHOUT the key
         if not (pm < float('inf')) or pm <= 0.0:
             sys.exit(f"exp10b: static_metrics fallito o degenere su {nx}x{ny}: {m}")
         rows.append({'nx': nx, 'ny': ny,
-                     'peel_max': pm,                # point-max |SZZ| (rosso, singolare)
-                     'peel_p95': m['peel'],          # 95mo percentile (peak mediato robusto)
+                     'peel_max': pm,                # point-max |SZZ| (red, singular)
+                     'peel_p95': m['peel'],          # 95th percentile (robust averaged peak)
                      'sx': m['sx'], 'disp': m['disp']})
         print(f"{nx:3d} x{ny:3d}  peel_max(point)={m['peel_max']:9.4g}  peel_p95={m['peel']:9.4g}  "
               f"|U|max={m['disp']:8.4g}")

@@ -1,0 +1,31 @@
+{
+ "machine": "laptop",
+ "cpu": "arm",
+ "python": "3.9.6",
+ "N": 48,
+ "n_rej_per_pref": 40,
+ "rows": [
+  {
+   "alpha": "S4",
+   "t_table": 0.09827137500000001,
+   "t_weights": 0.09843058399999999,
+   "t_calib": 2.221449125,
+   "ms_rej": 1.7188476312499894,
+   "ms_draw": 0.04497165000000303,
+   "breakeven_table": 58.70887455271012,
+   "breakeven_table_weights": 117.51286308147543,
+   "breakeven_all": 1444.641724409127
+  },
+  {
+   "alpha": "S8",
+   "t_table": 12.570514875,
+   "t_weights": 10.085113375,
+   "t_calib": 144.370684709,
+   "ms_rej": 178.28659091250003,
+   "ms_draw": 0.12673800624956044,
+   "breakeven_table": 70.55750591360632,
+   "breakeven_table_weights": 127.16461021059341,
+   "breakeven_all": 937.5081435821063
+  }
+ ]
+}

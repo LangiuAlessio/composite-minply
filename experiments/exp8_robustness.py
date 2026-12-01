@@ -27,7 +27,7 @@ Real, open issues (from the robustness audit), NOT evaluator bugs:
     standard practice enforces symmetry/balance/10% (guided=True);
   - the optimiser is not budget-converged, so per-N optimised results are noisy.
 
-Run from cases/:  python3 rr_buckling_mode_diag.py
+Run from cases/:  python3 exp8_robustness.py
 """
 import os, sys, re, tempfile, subprocess, shutil
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))

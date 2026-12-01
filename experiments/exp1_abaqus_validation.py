@@ -13,31 +13,31 @@ re-ran the combined case and got 3.9924, so Table 7 carries 3.992 and the spread
 1.8%. The inherited 3.985 predates this bundle (git log -S"3.985") and was never recomputed. A
 referee opening the bundle would have found the script contradicting the table it documents.
 
-SOSTITUITA LA RIGA MODALE, 2026-08-26. Diceva ccx 41.96 vs Abaqus 41.91 Hz, e quei numeri NON
-venivano da un deck di questo bundle: erano misurati su un crop a 928 nodi del modello Abaqus
-originale del coautore, che qui non c'e'. Era quindi una riga che nessun lettore poteva
-ricalcolare, in una tabella di validazione -- il rilievo A3 dell'audit del 2026-07-20. Ora la riga
-e' il confronto modale sul pannello S8R a 661 nodi che il bundle genera da se':
-ccx 532.91 vs Abaqus 2026 LE 531.69 Hz, con i primi cinque modi entro l'1.9%. Lo misura
-exp29_modal_cross_solver.py, che porta con se' il file di risultati Abaqus per intero, cosi' che il
-lato commerciale sia rileggibile senza licenza. Il numero non e' piu' 41.96 e non deve esserlo:
-quello era un altro pannello, piu' grande.
+MODAL ROW REPLACED, 2026-08-26. It used to say ccx 41.96 vs Abaqus 41.91 Hz, and those numbers did
+NOT come from a deck of this bundle: they were measured on a 928-node crop of the co-author's
+original Abaqus model, which is not included here. It was therefore a row that no reader could
+recompute, in a validation table -- finding A3 of the 2026-07-20 audit. The row is now the modal
+comparison on the 661-node S8R panel that the bundle generates by itself:
+ccx 532.91 vs Abaqus 2026 531.69 Hz, with the first five modes within 1.9%. It is measured by
+exp29_modal_cross_solver.py, which carries the complete Abaqus results file with it, so that the
+commercial side can be re-read without a licence. The number is no longer 41.96 and must not be:
+that was a different, larger panel.
 
-AGGIORNATO 2026-08-26 anche sulle DUE RIGHE DI BUCKLING. Erano trascritte dal riferimento del
-coautore (Abaqus 2020), e il combinato valeva 3.915. Rieseguite entrambe su Abaqus 2026 Learning
-Edition, sullo STESSO deck a 661 nodi che questo bundle genera: assiale 10.819, identico alla cifra
-del paper; combinato **3.9208**, non 3.9152.
-⚠️ CORRETTO il 26/08 stesso: il 3.9152 NON era il riferimento Abaqus 2020 del coautore, come questa
-nota diceva in una prima stesura. Era gia' un re-run su Abaqus LE 2026, fatto il 04/07 con un
-generatore di deck diverso (`rr_shell_composite`, variante abq, non piu' nel bundle), che riprodusse
-il 3.915 ereditato alla cifra stampata. La differenza dello 0.15% e' quindi fra DUE GENERATORI DI
-DECK a parita' di solutore e di versione, non fra due versioni -- ed e' il motivo per cui conta
-usare il deck che il bundle genera -- ed e' proprio il motivo per cui ora si riporta la coppia NOSTRA: il paper
-afferma che i due solutori vedono lo stesso input, e solo cosi' l'affermazione e' verificabile. I due
-file di risultati Abaqus sono versionati accanto (`data/exp1_abaqus_axial661.dat`,
-`data/exp1_abaqus_combined661.dat`), come gia' fatto per la riga modale: il lato commerciale si
-rilegge senza licenza. Con la coppia nostra lo scarto sul combinato e' 1.83%, non 1.98%. The reproducible CalculiX side of the cross-solver check -- the 60-ply cross-ply
-baseline against Giacomo's Abaqus reference -- is in exp2_crossply_baseline.py. This file simply
+UPDATED 2026-08-26 also on the TWO BUCKLING ROWS. They were transcribed from the co-author's
+reference (Abaqus 2020), and the combined case was 3.915. Both were re-run on Abaqus 2026
+, on the SAME 661-node deck that this bundle generates: axial 10.819, identical to the
+figure in the paper; combined **3.9208**, not 3.9152.
+⚠️ CORRECTED on 26/08 itself: the 3.9152 was NOT the co-author's Abaqus 2020 reference, as this
+note said in a first draft. It was already a re-run on Abaqus 2026, done on 04/07 with a
+different deck generator (`shell_composite`, abq variant, no longer in the bundle), which
+reproduced the inherited 3.915 to the printed digit. The 0.15% difference is therefore between TWO DECK
+GENERATORS with the same solver and the same version, not between two versions -- which is why the deck
+the bundle generates must be used, and why our pair is now reported: the paper states that the two solvers see the
+same input, and only this way can the statement be checked. The two
+Abaqus results files are versioned alongside (`data/exp1_abaqus_axial661.dat`,
+`data/exp1_abaqus_combined661.dat`), as already done for the modal row: the commercial side can be
+re-read without a licence. With our pair the spread on the combined case is 1.83%, not 1.98%. The reproducible CalculiX side of the cross-solver check -- the 60-ply cross-ply
+baseline against the reference case's Abaqus reference -- is in exp2_crossply_baseline.py. This file simply
 documents the validation table.
 
 Run:  python experiments/exp1_abaqus_validation.py

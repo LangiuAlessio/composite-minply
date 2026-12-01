@@ -12,6 +12,6 @@ need it: `experiments/exp13_solid_buckling_spurious.py` builds its own deck.
 
 Nothing in this study is covered by copyright or by any proprietary restriction: the deck is simply
 not ours to redistribute. To reproduce that panel, put your own deck in this directory, or
-point `RR_DECK` at it, and run it on a machine with CalculiX:
+point `REF_DECK` at it, and run it on a machine with CalculiX:
 
-    CCX_REMOTE=<host> ./run_on_head.sh experiments.exp15_panelA_weakchop
+    CCX_REMOTE=<host> ./run_remote.sh experiments.exp15_panelA_weakchop

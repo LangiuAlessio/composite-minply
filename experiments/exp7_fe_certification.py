@@ -6,7 +6,7 @@ Haftka-Walsh benchmark, this certifies the actual FE-in-the-loop search machiner
 Result (CalculiX 2.21, c1 axial, N=8): 584 valid symmetric laminates exhaustively
 evaluated -> FE global-max buckling 1.1814; GA (3 seeds) reaches 1.1744-1.1753, i.e.
 within 0.51% of the exhaustive FE global optimum. Run from cases/:
-  NPROC=6 python3 rr_certify_fe.py"""
+  NPROC=6 python3 exp7_fe_certification.py"""
 import os, sys, time, random, itertools
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))

@@ -1,0 +1,23 @@
+Campaign E: S8, N=100, load scales c1_axial 8.7990, c2_side 6.7730, c3_combo 5.2942; 480 runs
+declared correction (spurious eigenvalues, scale invariant failed on replay): 
+HE1 M2' GA: p_Holm c1_axial 0.00015, c2_side 1, c3_combo 0.00015  -> CONFIRMED (2/3)
+HE2 M4 GA: p_Holm c1_axial 0.00015, c2_side 0.00015, c3_combo 0.00015  -> CONFIRMED (3/3)
+HE1 M2' ACO: p_Holm c1_axial 0.00015, c2_side 1, c3_combo 0.00015  -> CONFIRMED (2/3)
+HE2 M4 ACO: p_Holm c1_axial 0.00015, c2_side 0.00015, c3_combo 0.00015  -> CONFIRMED (3/3)
+HE1 M2' PSO: p_Holm c1_axial 0.00015, c2_side 1, c3_combo 0.00015  -> CONFIRMED (2/3)
+HE2 M4 PSO: p_Holm c1_axial 0.00015, c2_side 0.00015, c3_combo 0.00015  -> CONFIRMED (3/3)
+HE3 DGA-D vs DGA-F
+  c1_axial: gen time ratio F/D 3145.7x (>=10x MET); M2' p=0.0248; M4 p=0.00195 (median D 4.4464, F 4.5914)
+  c2_side: gen time ratio F/D 3234.4x (>=10x MET); M2' p=nan; M4 p=0.0574 (median D 3.7364, F 3.7190)
+  c3_combo: gen time ratio F/D 2969.9x (>=10x MET); M2' p=0.545; M4 p=0.072 (median D 4.0370, F 4.0727)
+HE4 inadmissible share (M1) and ranking by median M4
+  c1_axial: GA-U 47.8%; GA-G 0.0%; ACO-U 90.3%; ACO-G 0.0%; PSO-U 99.5%; PSO-G 0.0%; DGA-F 0.0%; DGA-D 0.0%
+    ranking: PSO-G 4.779 > GA-G 4.771 > ACO-G 4.725 > DGA-F 4.591 > DGA-D 4.446 > GA-U 3.004 > PSO-U 2.946 > ACO-U 2.524
+  c2_side: GA-U 46.9%; GA-G 0.0%; ACO-U 87.3%; ACO-G 0.0%; PSO-U 99.6%; PSO-G 0.0%; DGA-F 0.0%; DGA-D 0.0%
+    ranking: PSO-G 3.786 > GA-G 3.779 > ACO-G 3.766 > DGA-D 3.736 > DGA-F 3.719 > GA-U 3.215 > PSO-U 3.204 > ACO-U 2.841
+  c3_combo: GA-U 45.1%; GA-G 0.0%; ACO-U 92.1%; ACO-G 0.0%; PSO-U 99.6%; PSO-G 0.0%; DGA-F 0.0%; DGA-D 0.0%
+    ranking: PSO-G 4.238 > ACO-G 4.221 > GA-G 4.206 > DGA-F 4.073 > DGA-D 4.037 > GA-U 3.334 > PSO-U 3.292 > ACO-U 2.842
+HE5 LP bound with cuts at N=100 (scaled loads)
+  c1_axial: bound LB 5.0179 UB 5.0225; best run 4.9127 = 97.8% of bound
+  c2_side: bound LB 3.8517 UB 3.8628; best run 3.8158 = 98.7% of bound
+  c3_combo: bound LB 4.3133 UB 4.3186; best run 4.2702 = 98.8% of bound

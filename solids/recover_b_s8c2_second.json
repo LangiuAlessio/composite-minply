@@ -1,0 +1,55 @@
+{
+ "alpha": "S8",
+ "case": "c2_side",
+ "arm": "PSO-G",
+ "seed": 18,
+ "best": 4.483725,
+ "reproduced": true,
+ "half": [
+  -30,
+  -30,
+  0,
+  0,
+  0,
+  -30,
+  0,
+  0,
+  -30,
+  0,
+  0,
+  0,
+  -45,
+  90,
+  45,
+  30,
+  45,
+  30,
+  30,
+  30,
+  45,
+  90,
+  -45,
+  -45,
+  90
+ ],
+ "screen": {
+  "buckling": 4.483725,
+  "sigma_x": 469.197,
+  "sigma_y": 405.689,
+  "disp_mm": 0.4420932772899855,
+  "shell_ok": true,
+  "f1_Hz": 592.9694,
+  "freq_ok": false,
+  "Q": null,
+  "delam_error": null,
+  "feasible": false,
+  "scale_invariant": {
+   "verdict": "ok",
+   "prodotti": [
+    4.483725,
+    4.483726
+   ],
+   "dispersione_pct": 2.2e-05
+  }
+ }
+}

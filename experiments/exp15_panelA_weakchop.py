@@ -1,28 +1,28 @@
-"""Panel (A) della figura dei pitfall: il weak-material "chop" ROMPE il buckling.
+"""Panel (A) of the pitfall figure: the weak-material "chop" BREAKS the buckling.
 
-Generatore in-bundle del pannello (A), portato qui il 2026-07-20. Era
-l'ultimo pannello della Fig. 9 senza sorgente dentro `code/`: il modello weak-chop
-(Giacomo: "assegna un materiale dummy/debole ai ply rimossi") vive nel solido
-Abaqus a 14k nodi, non nel guscio dell'ottimizzatore. La macchineria di traduzione
-Abaqus->ccx ora e' in `fe/abq2ccx_rr.py` (portata dal lab di sviluppo FE); questo script
-rigenera i quattro punti dallo stesso deck.
+In-bundle generator of panel (A), brought here on 2026-07-20. It was
+the last panel of Fig. 9 without a source inside `code/`: the weak-chop model
+(reference case: "assign a dummy/weak material to the removed plies") lives in the
+14k-node Abaqus solid, not in the optimiser's shell. The Abaqus->ccx translation machinery
+is now in `fe/abq2ccx.py` (brought over from the FE development lab); this script
+regenerates the four points from the same deck.
 
-La tesi del pannello: con filler debole (`layer_weak` = `layer`/100) i ply molli
-bucklano per primi -> modo locale spurio a fattore ~1.0 che MASCHERA il buckling
-globale reale. Il primo autovalore diventa privo di senso: inchiodato a ~1.0
-qualunque sia il layup O il numero di ply attivi. Contro il laminato reale che
-risponde correttamente (BF ~20 a 60 ply tutti 0).
+The thesis of the panel: with weak filler (`layer_weak` = `layer`/100) the soft plies
+buckle first -> spurious local mode at a factor of ~1.0 that MASKS the real global
+buckling. The first eigenvalue becomes meaningless: pinned at ~1.0
+whatever the layup OR the number of active plies. Versus the real laminate, which
+responds correctly (BF ~20 at 60 plies all 0).
 
-Riproduce (caso 3, assiale) le barre pubblicate:
-    [0]_60  no-weak  -> 20.1   (reale, risponde al layup)
+Reproduces (case 3, axial) the published bars:
+    [0]_60  no-weak  -> 20.1   (real, responds to the layup)
     [0]_24  +36 weak -> 0.95   (~1.0)
-    [90]_24 +36 weak -> 0.99   (~1.0, UGUALE a [0] -> layup irrilevante)
+    [90]_24 +36 weak -> 0.99   (~1.0, SAME as [0] -> layup irrelevant)
     [0]_12  +48 weak -> 0.98   (~1.0)
 
 The source deck (`decks/Composite_buckling_3.inp`) is a coauthor's model and is not
-redistributed with this bundle (see decks/README.md). Run on a compute node, not a laptop:
+redistributed with this bundle (see decks/README.md). Run on a compute node, not a local machine:
 
-    ./code/run_on_head.sh experiments.exp15_panelA_weakchop
+    ./code/run_remote.sh experiments.exp15_panelA_weakchop
 """
 from __future__ import annotations
 import json
@@ -36,10 +36,10 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
-from fe.abq2ccx_rr import set_laminate, translate  # noqa: E402
+from fe.abq2ccx import set_laminate, translate  # noqa: E402
 
-from fe.ccx_bin import CCX          # un solo default per il binario ccx (audit F12)
-DECK = Path(os.environ.get("RR_DECK", ROOT / "decks" / "Composite_buckling_3.inp"))
+from fe.ccx_bin import CCX          # a single default for the ccx binary (audit F12)
+DECK = Path(os.environ.get("REF_DECK", ROOT / "decks" / "Composite_buckling_3.inp"))
 OUT = ROOT / "experiments" / "_out" / "exp15_panelA_weakchop.json"
 
 # (label, active plies, published bf1, absolute tolerance on the reproduced bf1)
@@ -85,13 +85,13 @@ def main() -> None:
         got = f"{bf1:.4g}" if bf1 is not None else "FAIL"
         print(f"{label:18s} bf1={got:>8s}  (pubblicato {pub}, tol {tol})   {'OK' if ok else 'DRIFT'}")
 
-    # CANARINO: se una barra non riproduce il pubblicato, il pannello (A) del bundle
-    # non e' piu' quello della figura -> non fidarsi.
+    # CANARY: if a bar does not reproduce the published value, panel (A) of the bundle
+    # is no longer that of the figure -> do not trust it.
     if canary_fail:
         sys.exit("exp15 CANARY: il pannello (A) non riproduce le barre pubblicate:\n  "
                  + "\n  ".join(canary_fail))
 
-    # e il CLAIM qualitativo, indipendente dai decimali
+    # and the qualitative CLAIM, independent of the decimals
     real = next(r for r in rows if r["n_active"] == 60)["bf1"]
     weak = [r["bf1"] for r in rows if r["n_active"] < 60]
     a0 = next(r["bf1"] for r in rows if r["angle"] == 0 and r["n_active"] == 24)

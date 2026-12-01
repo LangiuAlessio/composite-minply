@@ -85,12 +85,12 @@ def full_screen(seq, bf, case):
                        and m["sy"] < SIGMA_MAX and m["disp"] < DISP_MAX)
     row["f1_Hz"] = first_freq(seq) if row["shell_ok"] else None
     row["freq_ok"] = bool(row["f1_Hz"] is not None and row["f1_Hz"] > FREQ_MIN)
-    # Stesso archetipo corretto in exp3_minply_sequences.py il 26/08/2026, e lo stesso rimedio:
-    # un `except Exception: Q = None` nudo rendeva una solve interlaminare MAI GIRATA
-    # indistinguibile da una girata che fa fallire il vincolo (entrambe `Q: null,
-    # feasible: false`), e il walk sulla popolazione passava al design successivo o usciva con
-    # "NO FEASIBLE DESIGN in the top 12" -- un risultato scientifico plausibile prodotto da un
-    # guasto. Questo modulo e' il generatore della riga C1 pubblicata (48 ply).
+    # Same archetype fixed in exp3_minply_sequences.py on 26/08/2026, and the same remedy:
+    # a bare `except Exception: Q = None` made an interlaminar solve that NEVER RAN
+    # indistinguishable from one that ran and fails the constraint (both `Q: null,
+    # feasible: false`), and the walk over the population moved on to the next design or exited with
+    # "NO FEASIBLE DESIGN in the top 12" -- a plausible scientific result produced by a
+    # fault. This module is the generator of the published C1 row (48 plies).
     row["Q"], row["delam_error"] = None, None
     if row["shell_ok"] and row["freq_ok"]:
         try:
@@ -100,7 +100,7 @@ def full_screen(seq, bf, case):
                 raise RuntimeError("interlaminar: %s"
                                    % {k: v for k, v in il.items() if k != "log"})
             row["Q"] = il["Q"]
-        except Exception as exc:                      # noqa: BLE001 - registrato, non ingoiato
+        except Exception as exc:                      # noqa: BLE001 - recorded, not swallowed
             row["delam_error"] = f"{type(exc).__name__}: {exc}"
             print(f"  !! delamination solve FAILED: {row['delam_error']}", flush=True)
             if os.environ.get("EXP3_ALLOW_DELAM_FAILURE", "0") != "1":

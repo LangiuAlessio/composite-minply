@@ -1,26 +1,26 @@
-"""Giacomo Canale's EXACT reviewed problem ("v1" scheme) — minimum-ply stacking search.
+"""The reference case's EXACT reviewed problem ("v1" scheme) — minimum-ply stacking search.
 
-This is NON-DESTRUCTIVE: it imports the validated FE machinery from rr_optimiser /
-rr_interlaminar and applies Giacomo's exact problem definition (which DIFFERS from the
-"v2" scheme currently hard-coded in rr_optimiser.CASES). In particular:
+This is NON-DESTRUCTIVE: it imports the validated FE machinery from constrained_search /
+interlaminar and applies the reference case's exact problem definition (which DIFFERS from the
+"v2" scheme currently hard-coded in constrained_search.CASES). In particular:
 
   * Three DISTINCT buckling targets (not a common BLF>=4):
         C1 pure axial          axial=-1000, side=0,    torsion=0       -> BLF >= 12
         C2 axial+shear         axial=-1000, side=5000, torsion=0       -> BLF >=  8
         C3 axial+shear+torsion axial=-1000, side=5000, torsion=300000  -> BLF >=  5
   * Torsion IS retained (the v2 code dropped it as "inert"; the validation anchor below
-    PROVES it is NOT inert in this model: C3 != C2, matching Giacomo's 3.70 -> 2.47 drop).
+    PROVES it is NOT inert in this model: C3 != C2, matching the reference case's 3.70 -> 2.47 drop).
   * Static case S1 for strength: axial=20000, side=5000, torsion=0.
   * Constraints: sigma_x<700, sigma_y<700, peel sigma_zz<10 (averaged), tip disp<1.1,
     first natural frequency>600 Hz, plus manufacturing rules (<=45 deg disorientation,
-    <=3 consecutive same [code's stricter rule; Giacomo says <=4], symmetry, balance,
+    <=3 consecutive same [code's stricter rule; the reference case allows <=4], symmetry, balance,
     10% rule). Max 60 plies.
   * Model split: buckling+frequency on the 2D shell; strength + delamination Q on the 3D
     solid (winner-only).
   * Two ply alphabets: set1 = {0,+-45,90}; set2 = {0,+-30,+-45,+-60,90}.
 
-Buckling/frequency: shell (rr_optimiser.make_ccx_deck). Strength/delamination: solid
-(rr_interlaminar.interlaminar). Every number is produced by an actual ccx run.
+Buckling/frequency: shell (constrained_search.make_ccx_deck). Strength/delamination: solid
+(interlaminar.interlaminar). Every number is produced by an actual ccx run.
 """
 from __future__ import annotations
 import os, re, json, subprocess, tempfile, shutil, random, time
@@ -31,13 +31,13 @@ from fe.interlaminar import interlaminar
 
 CCX = R.CCX
 
-# --- Giacomo's exact buckling load cases (loads at the MPC control point) -----------
+# --- the reference case's exact buckling load cases (loads at the MPC control point) -----------
 CASES_V1 = {
     "C1": dict(axial=-1000., side=0.,    torsion=0.,      threshold=12.),
     "C2": dict(axial=-1000., side=5000., torsion=0.,      threshold=8.),
     "C3": dict(axial=-1000., side=5000., torsion=300000., threshold=5.),
 }
-# Giacomo's static case S1 (strength + delamination)
+# the reference case's static case S1 (strength + delamination)
 S1 = dict(axial=20000., side=5000., torsion=0., threshold=0.)
 
 # constraints
@@ -50,7 +50,7 @@ ALPHABETS = R.ALPHABETS   # {"set1":..., "set2":...}
 
 # --- frequency on the SAME cantilever shell mesh (clamped short edge) ----------------
 def make_freq_deck(seq, nfreq=6):
-    """Frequency step on the rr_optimiser cantilever shell mesh (clamp x=0, free else)."""
+    """Frequency step on the constrained_search cantilever shell mesh (clamp x=0, free else)."""
     case = dict(axial=0., side=0., torsion=0., threshold=0.)
     d = R.make_ccx_deck(seq, case)
     d = d.replace("*STEP\n*BUCKLE\n2\n", f"*STEP\n*FREQUENCY\n{nfreq}\n")
@@ -89,22 +89,22 @@ def _parse_freqs(dat):
 
 
 class FreqSolveFailure(RuntimeError):
-    """La solve modale non ha prodotto una frequenza. NON e' una frequenza bassa: un guasto."""
+    """The modal solve did not produce a frequency. It is NOT a low frequency: it is a failure."""
 
 
-# Valvola per gli esperimenti che provano deliberatamente i guasti. Non usarla in campagna.
+# Escape hatch for the experiments that deliberately test failures. Do not use it in a campaign.
 _ALLOW_FREQ_SENTINEL = os.environ.get("CCX_ALLOW_FAILURE_SENTINEL", "0") == "1"
 
 
 def first_freq(seq):
-    """Prima frequenza propria, in Hz.
+    """First natural frequency, in Hz.
 
-    ⚠️ Fino al 26/08/2026 questa funzione tornava -1.0 su QUALUNQUE guasto, e -1.0 e' un
-    numero in Hz: i consumatori lo confrontavano con FREQ_MIN e concludevano "vincolo di
-    frequenza violato". Cioe' "mai girato" e "girato e non passa" erano lo stesso valore.
-    `reference_cases.search` proseguiva lo sweep ascendente, exp17 avrebbe registrato
-    `f1_Hz: -1.0` come una frequenza misurata nel JSON che alimenta la caption di tab:feasible,
-    e exp3b/exp2 lo stesso. Ora un guasto alza; la sentinella resta solo dietro opt-in.
+    ⚠️ Until 26/08/2026 this function returned -1.0 on ANY failure, and -1.0 is a
+    number in Hz: consumers compared it with FREQ_MIN and concluded "frequency constraint
+    violated". That is, "never ran" and "ran and does not pass" were the same value.
+    `reference_cases.search` carried on with the ascending sweep, exp17 would have recorded
+    `f1_Hz: -1.0` as a measured frequency in the JSON that feeds the caption of tab:feasible,
+    and exp3b/exp2 likewise. Now a failure raises; the sentinel remains only behind an opt-in.
     """
     d = tempfile.mkdtemp()
     try:
@@ -134,16 +134,16 @@ def search(case_name, case, alpha_name, pool, rng, ply_counts=PLY_COUNTS):
     """Ascending ply-count GA maximising buckling for `case` (torsion threaded into the
     deck via make_ccx_deck). First N meeting the buckling target AND the static shell
     constraints (sigma_x,sigma_y<700, disp<1.1, freq>600) wins; that winner is then
-    verified on the 3D solid for stress + delamination Q (Giacomo's model split)."""
+    verified on the 3D solid for stress + delamination Q (the reference case's model split)."""
     alpha = ALPHABETS[alpha_name]
-    guided = True   # symmetry + balance + 10% rule (Giacomo requires these)
+    guided = True   # symmetry + balance + 10% rule (the reference case requires these)
     for n in ply_counts:
         bf, seq = R.ga_best(case, n, alpha, pool, rng, guided=guided)
         if seq is None:
             continue
         if bf < case["threshold"]:
             continue
-        # shell strength/disp under Giacomo's S1
+        # shell strength/disp under the reference case's S1
         m = R.static_metrics((seq, S1))
         if not (m["disp"] <= DISP_MAX and m["sx"] <= SIGMA_MAX and m["sy"] <= SIGMA_MAX):
             continue
@@ -171,8 +171,8 @@ def search(case_name, case, alpha_name, pool, rng, ply_counts=PLY_COUNTS):
 
 
 def validation_anchor(pool):
-    """60-ply cross-ply [0/90]_15s on the shell for C1/C2/C3 with Giacomo's exact loads.
-    Giacomo: 15.22 / 3.70 / 2.47. The verdict on torsion hinges on C3 != C2.
+    """60-ply cross-ply [0/90]_15s on the shell for C1/C2/C3 with the reference case's exact loads.
+    Reference: 15.22 / 3.70 / 2.47. The verdict on torsion hinges on C3 != C2.
 
     2026-07-22 -- the sequence was [0,90]*30, which is ANTIsymmetric, while
     exp2_crossply_baseline.py and the manuscript use the SYMMETRIC [0/90]_15s. Two different
@@ -185,7 +185,7 @@ def validation_anchor(pool):
     half = [0, 90] * 15
     seq = half + half[::-1]                     # [0/90]_15s, 60 plies, mid-plane symmetric
     out = {"seq_desc": "[0/90]_15s (60-ply symmetric cross-ply)",
-           "giacomo": {"C1": 15.22, "C2": 3.70, "C3": 2.47}}
+           "reference": {"C1": 15.22, "C2": 3.70, "C3": 2.47}}
     bfs = {}
     for nm in ("C1", "C2", "C3"):
         bfs[nm] = round(R.buckling_factor((seq, CASES_V1[nm])), 4)
@@ -208,7 +208,7 @@ def main():
         anchor = validation_anchor(pool)
         for nm in ("C1", "C2", "C3"):
             print(f"  {nm}: computed BF={anchor['computed'][nm]:7.4f}   "
-                  f"Giacomo={anchor['giacomo'][nm]:.2f}")
+                  f"Reference={anchor['reference'][nm]:.2f}")
         print(f"  first natural freq = {anchor['freq1_hz']} Hz")
         print(f"  torsion works (C3 < C2)? {anchor['torsion_works']}  "
               f"(C2={anchor['computed']['C2']}, C3={anchor['computed']['C3']})")
@@ -230,12 +230,12 @@ def main():
                                    peel_max=PEEL_MAX, freq_min=FREQ_MIN, max_plies=MAX_PLIES),
                "static_S1": S1, "cases": CASES_V1, "total_seconds": round(time.time() - t0, 1)}
     here = os.path.dirname(os.path.abspath(__file__))
-    out_path = os.path.join(here, "_giacomo_v1_sequences.json")
+    out_path = os.path.join(here, "_reference_v1_sequences.json")
     with open(out_path, "w") as f:
         json.dump(payload, f, indent=2)
 
     # summary table
-    print("\n=== GIACOMO v1 — 6 minimum-ply sequences ===")
+    print("\n=== REFERENCE v1 — 6 minimum-ply sequences ===")
     hdr = f"{'case':4} {'alpha':5} {'n':>3} {'BF':>7} {'tgt':>4} {'sx':>7} {'sy':>7} {'disp':>6} {'Q':>8} {'freq':>7} feas"
     print(hdr)
     for r in results:

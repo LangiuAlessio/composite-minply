@@ -8,7 +8,7 @@ mirror, as everywhere in the paper).
 Reproduces:
   - the paper's optimiser-comparison table (per case: mean+/-std (best) and a Kruskal-Wallis
     omnibus p, with post-hoc pairwise Mann-Whitney);
-  - the alphabet contrast (Section 3.4): the extended alphabet improves the best buckling factor
+  - the alphabet contrast (toolchain): the extended alphabet improves the best buckling factor
     on the shear and combined cases, not on pure axial.
 
 Run:  PYTHONPATH=$PWD NPROC=8 python experiments/exp4_optimiser_comparison.py

@@ -1,0 +1,33 @@
+% fig_loop.tex -- the designer's loop before and after (F1 of PIANO_FIGURE; base of the graphical abstract).
+% \input'ed by the manuscript inside a figure; needs tikz with arrows.meta, positioning, fit.
+% The three hidden costs carry one number each, taken from the text (Sections loop and fe-b), and the bound
+% box two (Section lp): if a number changes there, it changes here.
+\begin{tikzpicture}[
+  node distance=5mm and 7mm,
+  box/.style={draw, rounded corners=2pt, align=center, minimum height=9mm, inner sep=3pt, font=\footnotesize},
+  bad/.style={box, draw=red!60!black, fill=red!6},
+  good/.style={box, draw=green!40!black, fill=green!6},
+  cost/.style={font=\scriptsize\itshape, text=red!60!black, align=center},
+  gain/.style={font=\scriptsize\itshape, text=green!35!black, align=center},
+  >={Stealth[length=2mm]}, thick]
+% ---------------- before
+\node[box, text width=2.6cm] (h1) {designer's heuristic\\\scriptsize GA, ACO, PSO,\\\scriptsize branch and bound};
+\node[bad, right=of h1, text width=3.0cm] (c1) {constraint handling\\\scriptsize penalty, repair\\\scriptsize or rejection};
+\node[box, right=of c1, text width=2.7cm] (e1) {FE evaluator\\\scriptsize one solve\\\scriptsize per candidate};
+\draw[->] (h1) -- (c1); \draw[->] (c1) -- (e1);
+\draw[->] (e1.north) -- ++(0,4mm) -| node[pos=0.25, above, font=\scriptsize] {fitness} (h1.north);
+\node[cost, below=2mm of c1, text width=4.2cm] (k1) {$23$--$98\%$ of evaluations on\\laminates that cannot be built;\\candidates rejected, dead ends};
+\node[cost, below=2mm of e1, text width=3.2cm] (k2) {a wrong eigenvalue\\is optimised towards};
+\node[font=\small\bfseries, left=3mm of h1] {before};
+% ---------------- after
+\node[box, below=26mm of h1, text width=2.6cm] (h2) {the same heuristic\\\scriptsize unchanged};
+\node[good, right=of h2, text width=3.0cm] (c2) {four exact operations\\\scriptsize Test, Complete,\\\scriptsize Draw, Count};
+\node[good, right=of c2, text width=2.7cm] (e2) {validated evaluator\\\scriptsize + verification layer};
+\draw[->] (h2) -- (c2); \draw[->] (c2) -- (e2);
+\draw[->] (e2.north) -- ++(0,4mm) -| node[pos=0.25, above, font=\scriptsize] {fitness} (h2.north);
+\node[gain, below=2mm of c2, text width=4.2cm] {no inadmissible candidate,\\none excluded, no bias,\\no silent failure};
+\node[gain, below=2mm of e2, text width=3.2cm] {spurious factors\\rejected};
+\node[good, below=16mm of c2, text width=9.6cm, xshift=1.6cm] (lp) {lamination-parameter bound, rules as linear cuts\\
+\scriptsize best guided designs within $0.7\%$ of it; rounded on the same table: two plies lighter in two of six cases};
+\node[font=\small\bfseries, left=3mm of h2] {after};
+\end{tikzpicture}

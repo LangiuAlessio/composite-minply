@@ -59,11 +59,11 @@ def sweep_point(case_name: str, n: int, pool) -> dict:
         bf, seq = ga_best(case, n, alpha, pool, random.Random(seed), pop=POP, gens=GENS, guided=True)
         per_seed.append({"seed": seed, "buckling": round(bf, 4),
                          "half_stack": (seq[: len(seq) // 2] if seq else None)})
-    # Il filtro `> 0` scartava in silenzio i seed andati male (la vecchia sentinella -1.0 di
-    # buckling_factor, ora sostituita da un'eccezione) E un eventuale primo fattore NEGATIVO
-    # genuino, che nei casi a taglio e' fisicamente possibile: due cose diverse, stesso destino.
-    # La media "su 5 seed" della tabella poteva quindi essere una media su meno seed senza che
-    # la tabella lo dicesse. Ora l'esclusione e' contata e finisce nel JSON.
+    # The `> 0` filter silently discarded the seeds that went wrong (the old -1.0 sentinel of
+    # buckling_factor, now replaced by an exception) AND any genuine NEGATIVE first factor,
+    # which is physically possible in the shear cases: two different things, same fate.
+    # The "over 5 seeds" mean of the table could therefore be a mean over fewer seeds without
+    # the table saying so. Now the exclusion is counted and ends up in the JSON.
     vals = [r["buckling"] for r in per_seed if r["buckling"] > 0]
     n_excluded = len(per_seed) - len(vals)
     if n_excluded:

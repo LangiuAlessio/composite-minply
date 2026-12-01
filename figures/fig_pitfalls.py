@@ -5,7 +5,7 @@ PORTED, 2026-07-20. This figure was the only one in the paper with no source ins
 bundle, and the development log had recorded two of its three panels as unrecoverable. Both records were
 wrong: the source existed all along in a DIFFERENT repository --
 the FE development lab from which
-this bundle was extracted -- so every search run from the root of `ateneo/` was blind to it
+this bundle was extracted -- so every search run from the root of the paper repository was blind to it
 by construction. This file is that script, brought into the bundle and put on the paper's
 visual system, with every number carrying its provenance.
 
@@ -20,7 +20,7 @@ The numbers are those of the published figure, reproduced here exactly; the cana
 refuses to plot if any of them drifts. Their provenance:
   panel (A) -- weak-chop buckling on the 14k-node C3D8I solid (Composite_buckling_3.inp, case 3).
               GENERATED IN-BUNDLE (2026-07-20): experiments/exp15_panelA_weakchop.py
-              reruns the four variants on ccx (translator fe/abq2ccx_rr.py) and reproduces the
+              reruns the four variants on ccx (translator fe/abq2ccx.py) and reproduces the
               published bars to the printed digits -- [0]_60=20.14, [0]_24+36w=0.955,
               [90]_24+36w=0.991, [0]_12+48w=0.985 vs the plotted 20.10/0.95/0.99/0.98, with a
               per-bar canary. Data: code/data/exp15_panelA_weakchop.json. The source deck
@@ -29,7 +29,7 @@ refuses to plot if any of them drifts. Their provenance:
               this study is covered by copyright or by any proprietary restriction. The deck is
               simply not ours to redistribute.)
   panel (B) -- tab:validation of the paper for the three healthy ratios; the 298x is ccx ~1.0 against
-              Abaqus LE 0.00336 on the 928-node 3-ply crop (development log). Both re-measured:
+              Abaqus 0.00336 on the 928-node 3-ply crop (development log). Both re-measured:
               exp12 reproduces the tab:validation deck, exp13 reproduces the ccx ~1.0 on the crop.
   panel (C) -- REBUILT ON THE DATA, 2026-07-25. It was the one panel whose numbers no artefact in
               the bundle produced: four hardcoded point-max values [9.8, 21.0, 33.0, 62.0] MPa,
@@ -74,16 +74,16 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 from _style import (AMBER, AXIS, BLUE, GREEN, GRID, INK, MDPI_LINEWIDTH_IN, MUTED,
                     REF, SECOND, SURFACE, style)
 
-# ⚠️ I percorsi si calcolano dal BUNDLE, non da due livelli sopra. `parents[2]` funzionava solo
-# dentro il monorepo, dove questo repo si chiama `code/` e sta dentro la cartella del paper: in un
-# clone di composite-minply puntava alla directory SOPRA il clone, e i tre script delle figure
-# fallivano tutti -- cioe' `reproduce.sh` usciva in errore per ogni lettore.
+# ⚠️ The paths are computed from the BUNDLE, not from two levels up. `parents[2]` only worked
+# inside the monorepo, where this repo is called `code/` and sits inside the paper folder: in a
+# clone of composite-minply it pointed to the directory ABOVE the clone, and the three figure scripts
+# all failed -- i.e. `reproduce.sh` exited with an error for every reader.
 BUNDLE = Path(__file__).resolve().parents[1]
 (BUNDLE / 'figures' / '_out').mkdir(parents=True, exist_ok=True)
-# ⚠️ Questa figura scrive SEMPRE in figures/_out/, in ogni contesto: il manoscritto la include con
-# un altro nome (RR_negative_results.pdf) e la copia e' un passo manuale documentato nel .tex.
-# Mandarla accanto al paper come le altre due romperebbe quella ricetta e lascerebbe nel leaf un
-# fig_pitfalls.pdf orfano, mentre il PDF incluso resta quello vecchio.
+# ⚠️ This figure ALWAYS writes to figures/_out/, in every context: the manuscript includes it under
+# another name (negative_results.pdf) and the copy is a manual step documented in the .tex.
+# Sending it next to the paper like the other two would break that recipe and leave in the leaf an
+# orphan fig_pitfalls.pdf, while the included PDF would remain the old one.
 OUT = BUNDLE / 'figures' / '_out' / 'fig_pitfalls.pdf'
 
 # --- panel (A): weak-material chop -------------------------------------------------------
@@ -98,43 +98,43 @@ CHOP = [('[0]$_{60}$\nreal',      20.10, True),
 # --- panel (B): |ccx / Abaqus| ------------------------------------------------------------
 # Three healthy ratios from tab:validation, plus the 298x. Stored as the (ccx, Abaqus) PAIR rather
 # than the ratio, so the canary can check the arithmetic instead of trusting a copied number.
-# La barra della frequenza veniva dal crop a 928 nodi del modello del coautore, che non e' nel
-# bundle e non e' ricalcolabile da nessuno. Sostituita il 2026-08-26 con il confronto modale
-# misurato da exp29 sul pannello S8R a 661 nodi che il bundle genera: ccx 532.91 contro Abaqus
-# 2026 LE 531.69 Hz. Stesso significato, stessa scala, ma la barra ora si rigenera.
+# The frequency bar came from the 928-node crop of the co-author's model, which is not in the
+# bundle and cannot be recomputed by anyone. Replaced on 2026-08-26 with the modal comparison
+# measured by exp29 on the 661-node S8R panel that the bundle generates: ccx 532.91 against Abaqus
+# 2026 531.69 Hz. Same meaning, same scale, but the bar can now be regenerated.
 RATIOS = [('freq\nshell',         532.91, 531.69,   True),
           ('buckling\nsolid',        1.00,   0.00336, False),
           ('axial\nshell',         10.84,  10.819,  True),
           ('combo\nshell',         3.9924, 3.9208,  True)]
-# Il lato Abaqus del combinato era 3.915, cioe' il riferimento Abaqus 2020 del coautore su un altro
-# deck. Il 2026-08-26 entrambe le righe di buckling sono state rieseguite in Abaqus 2026 LE sullo
-# STESSO deck a 661 nodi che il bundle genera (i .dat sono in data/): assiale 10.819 identico,
-# combinato 3.9208. La barra passa quindi da 1.020 a 1.018. Non e' un ritocco cosmetico: e' cio' che
-# rende verificabile l'affermazione del paper che i due solutori vedano lo stesso input.
+# The Abaqus side of the combined case was 3.915, i.e. the co-author's Abaqus 2020 reference on another
+# deck. On 2026-08-26 both buckling rows were rerun in Abaqus 2026 on the
+# SAME 661-node deck that the bundle generates (the .dat files are in data/): axial 10.819 identical,
+# combined 3.9208. The bar therefore goes from 1.020 to 1.018. It is not a cosmetic touch-up: it is what
+# makes verifiable the paper's statement that the two solvers see the same input.
 
 # --- panel (C): free-edge peel -------------------------------------------------------------
 # Read from the artefact, not transcribed: the mesh sweep of exp10_peel_mesh_sweep.py, which is
 # the sweep the caption and the verification-layer section describe. Four in-plane meshes at fixed nz=24.
 PEEL_JSON = BUNDLE / 'data' / 'exp10_peel_mesh_sweep.json'
-# Ricalibrati il 2026-08-26. I due numeri di prima (15 e 6) codificavano il 17 e il 4,5 del corpo
-# del testo, che erano stati prodotti da un parser .frd difettoso: scartava in silenzio ogni riga
-# con sigma_xx negativo e lasciava quelle celle a 0.0. Col parser corretto e sul caso di carico
-# della campagna (`campaign_S1`, che e' quello che il paragrafo del manoscritto descrive, non il
-# caso demo in compressione) i fattori misurati sono 21,7 sul massimo puntuale e 4,2 sulla media.
-PEEL_SPREAD_MIN = 19.0     # il corpo del testo rivendica un fattore 22 sul massimo puntuale
-PEEL_AVG_SPREAD_MAX = 5.0  # ... contro 4,2 sulla media di banda: varia lentamente, non converge
-# ⚠️ Ritarati DAVVERO il 2026-08-26 (la passata precedente aveva aggiornato il commento e lasciato
-# i numeri): 15.0 e 6.0 erano le soglie del vecchio 17 / 4,5, cioe' dei valori prodotti dal parser
-# .frd difettoso. Con margine su 21,7 e 4,2 misurati, una soglia a 19 e una a 5 mordono se il
-# contrasto si degrada, e non passano piu' per inerzia sui numeri di prima.
+# Recalibrated on 2026-08-26. The two previous numbers (15 and 6) encoded the 17 and 4.5 of the body
+# of the text, which had been produced by a faulty .frd parser: it silently discarded every row
+# with negative sigma_xx and left those cells at 0.0. With the corrected parser and on the load case
+# of the campaign (`campaign_S1`, which is the one the manuscript paragraph describes, not the
+# demo case in compression) the measured factors are 21.7 on the point maximum and 4.2 on the average.
+PEEL_SPREAD_MIN = 19.0     # the body of the text claims a factor of 22 on the point maximum
+PEEL_AVG_SPREAD_MAX = 5.0  # ... against 4.2 on the band average: it varies slowly, it does not converge
+# ⚠️ Recalibrated FOR REAL on 2026-08-26 (the previous pass had updated the comment and left
+# the numbers): 15.0 and 6.0 were the thresholds of the old 17 / 4.5, i.e. of values produced by the
+# faulty .frd parser. With margin on the measured 21.7 and 4.2, a threshold at 19 and one at 5 bite if the
+# contrast degrades, and no longer pass by inertia on the previous numbers.
 
 PUBLISHED_RATIOS = [1.002, 298.0, 1.002, 1.018]   # as printed in the published panel (B)
-#                                          ^ la coda di questo commento diceva ancora "the
-#                                            published bar is 3.9924/3.915": non e' piu' vero dal
-#                                            2026-08-26, il lato Abaqus e' 3.9208 e la barra 1.018.
-#                                            Storia: 1.018 sull'ereditato 3.985, poi 1.020 dopo che
-#                                            l'audit del 2026-07-20 ricalcolo' il ccx a 3.9924, ora
-#                                            di nuovo 1.018 perche' si e' mosso l'altro lato.
+#                                          ^ the tail of this comment still said "the
+#                                            published bar is 3.9924/3.915": no longer true since
+#                                            2026-08-26, the Abaqus side is 3.9208 and the bar 1.018.
+#                                            History: 1.018 on the inherited 3.985, then 1.020 after
+#                                            the audit of 2026-07-20 recomputed ccx at 3.9924, now
+#                                            1.018 again because the other side moved.
 
 
 def load_peel():
@@ -142,13 +142,13 @@ def load_peel():
     if not PEEL_JSON.exists():
         sys.exit(f'fig_pitfalls: {PEEL_JSON.name} is missing -- panel (C) has no source, not drawn')
     data = json.loads(PEEL_JSON.read_text())
-    # Dal 26/08/2026 l'artefatto porta DUE casi di carico e dichiara in `figure_case` quale
-    # sostiene questo pannello. Il caso demo in compressione NON lo sostiene: li' la media di
-    # banda della sigma_zz e' compressiva ovunque, il criterio la prende in parte positiva e il
-    # peel mediato e' identicamente zero -- il contrasto che il pannello mostra non esiste su
-    # quel carico. Si legge quindi il caso dichiarato, e si rifiuta di disegnare se il file e'
-    # vecchio (un JSON senza `cases` e' pre-correzione, e le sue curve sono quelle del campo
-    # azzerato).
+    # Since 26/08/2026 the artefact carries TWO load cases and declares in `figure_case` which
+    # one supports this panel. The demo case in compression does NOT support it: there the band
+    # average of sigma_zz is compressive everywhere, the criterion takes its positive part and the
+    # averaged peel is identically zero -- the contrast the panel shows does not exist under
+    # that load. So the declared case is read, and plotting is refused if the file is
+    # old (a JSON without `cases` is pre-correction, and its curves are those of the zeroed
+    # field).
     if 'cases' not in data or 'figure_case' not in data:
         sys.exit('fig_pitfalls: exp10_peel_mesh_sweep.json e\' in formato pre-2026-08-26 (un '
                  'solo caso di carico, prodotto dal parser .frd difettoso) -- rigenera exp10, '

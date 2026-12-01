@@ -1,26 +1,26 @@
-"""Diagnostica del bc_resid crescente in fe/interlaminar.py -- VERDETTO: benigno.
+"""Diagnostic of the growing bc_resid in fe/interlaminar.py -- VERDICT: benign.
 
-`interlaminar()` controlla che la tau recuperata sia ~0 sulle superfici libere
-(`bc_resid`). Quel residuo CRESCE col raffinamento (5.79 -> 22.9 MPa su quattro
-mesh), il che sembrava un recupero che si degrada proprio dove il pannello (C)
-della figura dei pitfall fa il suo punto.
+`interlaminar()` checks that the recovered tau is ~0 on the free surfaces
+(`bc_resid`). That residual GROWS with refinement (5.79 -> 22.9 MPa over four
+meshes), which looked like a recovery degrading exactly where panel (C)
+of the pitfall figure makes its point.
 
-Non lo e'. Tre misure, 2026-07-20:
+It is not. Three measurements, 2026-07-20:
 
- 1. il massimo del residuo sta SEMPRE a j=0, cioe' esattamente sul bordo libero
-    dove la soluzione esatta e' singolare (Pipes-Pagano);
- 2. nell'INTERNO, esclusa la banda di bordo, cresce molto meno (2.1 -> 5.88 MPa)
-    e resta all'1.3% della scala degli sforzi in piano (|sxx|max ~ 460 MPa);
- 3. non e' un artefatto del filtro: il modulo liscia con una finestra fissa di
-    UNA cella, la cui larghezza fisica si dimezza a ogni raffinamento, ma
-    tenendola a larghezza fisica costante (--physical) il residuo non cala
+ 1. the maximum of the residual is ALWAYS at j=0, i.e. exactly on the free edge
+    where the exact solution is singular (Pipes-Pagano);
+ 2. in the INTERIOR, excluding the edge band, it grows much less (2.1 -> 5.88 MPa)
+    and stays at 1.3% of the in-plane stress scale (|sxx|max ~ 460 MPa);
+ 3. it is not an artefact of the filter: the module smooths with a fixed window of
+    ONE cell, whose physical width halves at every refinement, but keeping it at
+    constant physical width (--physical) the residual does not drop
     (22.9 -> 21.5 MPa, -6%).
 
-Cioe': il recupero e' sano dove il campo e' regolare, e il residuo cresce dove
-la soluzione esatta non ha un valore finito. E' lo stesso fenomeno che il
-pannello (C) racconta, non un bug che lo smentisce.
+That is: the recovery is sound where the field is regular, and the residual grows where
+the exact solution has no finite value. It is the same phenomenon that panel (C)
+tells, not a bug that contradicts it.
 
-Uso:  CCX_BIN=ccx_2.21 python3 experiments/exp11_peel_recovery_diag.py [--physical]
+Usage:  CCX_BIN=ccx_2.21 python3 experiments/exp11_peel_recovery_diag.py [--physical]
 """
 import os, subprocess, tempfile, shutil, sys
 import numpy as np
@@ -28,7 +28,7 @@ import numpy as np
 sys.path.insert(0, str(__import__('pathlib').Path(__file__).resolve().parents[1]))
 from fe.interlaminar import make_solid_deck, _parse_stress_grid, LX, LY, PLY_T, D0
 
-from fe.ccx_bin import CCX          # un solo default per il binario ccx (audit F12)
+from fe.ccx_bin import CCX          # a single default for the ccx binary (audit F12)
 SEQ = [0, 45, -45, 90] * 6
 AXIAL, SIDE = -20000 * 0.44, 5000 * 0.44
 
@@ -47,7 +47,7 @@ def recover(nx, ny, smooth_physical=False):
     dx, dy, dz = LX / nx, LY / ny, PLY_T
 
     def smooth(a, w):
-        """box 1D ripetuto; w = semi-larghezza in CELLE (il modulo usa w=1 fisso)"""
+        """repeated 1D box; w = half-width in CELLS (the module uses a fixed w=1)"""
         b = a.copy()
         for _ in range(w):
             c = b.copy()
@@ -58,8 +58,8 @@ def recover(nx, ny, smooth_physical=False):
             b = c
         return b
 
-    # il modulo liscia con una finestra FISSA di 1 cella: la sua larghezza FISICA
-    # si dimezza a ogni raffinamento. Con smooth_physical la si tiene costante.
+    # the module smooths with a FIXED window of 1 cell: its PHYSICAL width
+    # halves at every refinement. With smooth_physical it is kept constant.
     w = 1 if not smooth_physical else max(1, round(nx / 20))
     sxx, syy, sxy = smooth(sig[..., 0], w), smooth(sig[..., 1], w), smooth(sig[..., 3], w)
     dsxx_dx = np.gradient(sxx, dx, axis=0); dsxy_dy = np.gradient(sxy, dy, axis=1)
@@ -70,7 +70,7 @@ def recover(nx, ny, smooth_physical=False):
                                              + dsxx_dx[:, :, k-1]+dsxy_dy[:, :, k-1]) * dz
     jband = max(1, int(D0 / dy))
     top = np.abs(txz[:, :, nz])
-    interior = top[1:nx, jband+1:ny-jband]          # esclusa la banda di bordo libero
+    interior = top[1:nx, jband+1:ny-jband]          # free-edge band excluded
     edge = np.r_[top[:, :jband+1].ravel(), top[:, ny-jband:].ravel()]
     imax = np.unravel_index(np.argmax(top), top.shape)
     return dict(nx=nx, ny=ny, jband=jband, w=w,

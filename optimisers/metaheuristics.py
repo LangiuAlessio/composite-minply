@@ -1,4 +1,4 @@
-"""Compare three metaheuristics (GA, Ant Colony, Particle Swarm) for the RR composite stacking-sequence
+"""Compare three metaheuristics (GA, Ant Colony, Particle Swarm) for the industrial composite stacking-sequence
 optimisation with the EXTENDED alphabet {0, +-30, +-45, +-60, 90}. Same FE evaluator (validated S8R
 shell buckling via ccx) and same manufacturing constraints for all three -> a fair head-to-head.
 

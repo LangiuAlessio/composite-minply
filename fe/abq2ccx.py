@@ -2,7 +2,7 @@
 # the FE dev lab from which code/ was extracted. Unchanged. It is the generator behind panel (A)
 # of the pitfalls figure (experiments/exp15_panelA_weakchop.py). stdlib-only (re).
 """Translate the industrial composite-panel Abaqus decks (Composite_*.inp,
-Giacomo Canale) into a CalculiX (ccx) runnable deck.
+the reference case) into a CalculiX (ccx) runnable deck.
 
 These decks are full Abaqus: a single Part/Instance/Assembly (identity transform),
 a C3D8I solid with 60 plies modelled as 60 oriented *Solid Section element layers,
@@ -304,7 +304,7 @@ def set_laminate(text: str, sequence, n_layers: int = 60) -> str:
 # ---- crop to a <1000-node sub-model (for ccx-vs-Abaqus LE calibration) --------
 def crop_layers(text: str, k: int) -> str:
     """Keep only the bottom `k` plies (z <= k*0.1) of the panel -> a sub-model with
-    <1000 nodes that Abaqus Learning Edition (1000-node cap) can ALSO run, enabling a
+    <1000 nodes that the Abaqus edition used (1000-node cap) can ALSO run, enabling a
     direct ccx-vs-Abaqus comparison on the SAME geometry. In-plane mesh (length/width,
     clamp & loaded edge) is unchanged. The reference node is moved to the cropped
     mid-thickness so the load apparatus stays sensible."""

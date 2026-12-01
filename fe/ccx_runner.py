@@ -1,6 +1,6 @@
 """Run an arbitrary CalculiX .inp deck and parse its results into one schema.
 
-Phase 1: ccx solver only; modal + buckling parsing (reuses canale_plate parsers).
+Phase 1: ccx solver only; modal + buckling parsing (reuses plate_model parsers).
 Static-displacement / von-Mises (.frd) and the Abaqus backend are Phase 2."""
 from __future__ import annotations
 import math
@@ -74,12 +74,12 @@ def parse_results(artifacts: dict, solver: str = "ccx", returncode: int | None =
                   expect_modes: int | None = None) -> dict:
     """Normalise solver output into the schema. Phase 1: ccx .dat (modal+buckling).
 
-    `converged` era `bool(modal or buckling or static["disp"])`, cioe' un'euristica SUL PARSE e
-    non sul solutore: un .dat parziale (processo ucciso a meta' scrittura) con 3 modi su 10
-    dava `converged: True`, e il `returncode` veniva restituito ma mai consultato. Ora, se il
-    chiamante li passa, `converged` richiede anche `returncode == 0` e il numero atteso di
-    autovalori; se non li passa resta l'euristica, e il campo `converged_basis` dice quale
-    delle due e' stata usata, invece di lasciarlo intendere.
+    `converged` used to be `bool(modal or buckling or static["disp"])`, i.e. a heuristic ON THE PARSE and
+    not on the solver: a partial .dat (process killed halfway through writing) with 3 modes out of 10
+    gave `converged: True`, and the `returncode` was returned but never consulted. Now, if the
+    caller passes them, `converged` also requires `returncode == 0` and the expected number of
+    eigenvalues; if it does not pass them the heuristic remains, and the `converged_basis` field says which
+    of the two was used, instead of leaving it to be inferred.
     """
     dat = artifacts.get("dat")
     modal, buckling = [], []

@@ -1,8 +1,8 @@
-"""Constrained discrete laminate optimiser for the RR composite panel, on the VALIDATED
+"""Constrained discrete laminate optimiser for the industrial composite panel, on the VALIDATED
 S8R composite-shell buckling model (ccx == Abaqus <2%). Minimise the number of plies s.t.
 the buckling factor of each load case exceeds its threshold, subject to manufacturing
 constraints (<=3 consecutive same orientation; <=45 deg change between consecutive plies).
-Per-case optimisation -> a different stacking sequence per buckling case (as Giacomo wants).
+Per-case optimisation -> a different stacking sequence per buckling case (as the reference case requires).
 
 FE eval = ccx S8R composite shell buckling (free, no node cap, ~661-node full panel).
 Parallel via multiprocessing. Alphabets: {0,45,-45,90} and {0,+-30,+-45,+-60,90}.
@@ -16,14 +16,14 @@ import logging.handlers
 from fe.materials import get_material
 from multiprocessing import Pool
 
-from fe.ccx_bin import CCX          # un solo default per il binario ccx (audit F12)
+from fe.ccx_bin import CCX          # a single default for the ccx binary (audit F12)
 
 # --- logging policy (2026-06-06) -------------------------------------------------
-# An abandoned `python3 -u rr_optimiser.py` once dumped ~4 GB of per-candidate
+# An abandoned `python3 -u constrained_search.py` once dumped ~4 GB of per-candidate
 # progress to its captured stdout over 13 h. Policy: progress goes to a SIZE-BOUNDED
 # rotating journal (cannot grow without limit); the console (the captured task
 # .output) gets ERROR and above only -- the verbose rest is effectively /dev/null.
-log = logging.getLogger("rr_optimiser")
+log = logging.getLogger("constrained_search")
 
 
 def setup_logging(log_dir=None, max_mb=None, backups=None,
@@ -31,24 +31,24 @@ def setup_logging(log_dir=None, max_mb=None, backups=None,
     """Configure the module logger: errors-only console + a bounded rotating journal.
 
     Env overrides (used when args are None):
-      RR_LOG_DIR       journal directory                 (default cases/_out)
-      RR_LOG_MAX_MB    max size per journal file in MiB   (default 10; <=0 disables file)
-      RR_LOG_BACKUPS   rotated copies kept                (default 5)
-      RR_CONSOLE_LEVEL console threshold                  (default ERROR)
-      RR_FILE_LEVEL    journal threshold                  (default INFO)
+      MINPLY_LOG_DIR       journal directory                 (default cases/_out)
+      MINPLY_LOG_MAX_MB    max size per journal file in MiB   (default 10; <=0 disables file)
+      MINPLY_LOG_BACKUPS   rotated copies kept                (default 5)
+      MINPLY_CONSOLE_LEVEL console threshold                  (default ERROR)
+      MINPLY_FILE_LEVEL    journal threshold                  (default INFO)
 
-    Total on-disk journal is bounded by (RR_LOG_BACKUPS + 1) * RR_LOG_MAX_MB.
-    Set RR_LOG_MAX_MB=0 to send the verbose journal to /dev/null entirely.
+    Total on-disk journal is bounded by (MINPLY_LOG_BACKUPS + 1) * MINPLY_LOG_MAX_MB.
+    Set MINPLY_LOG_MAX_MB=0 to send the verbose journal to /dev/null entirely.
     """
     _here = os.path.dirname(os.path.abspath(__file__))
     if log_dir is None:
-        log_dir = os.environ.get("RR_LOG_DIR", os.path.join(_here, "_out"))
+        log_dir = os.environ.get("MINPLY_LOG_DIR", os.path.join(_here, "_out"))
     if max_mb is None:
-        max_mb = float(os.environ.get("RR_LOG_MAX_MB", "10"))
+        max_mb = float(os.environ.get("MINPLY_LOG_MAX_MB", "10"))
     if backups is None:
-        backups = int(os.environ.get("RR_LOG_BACKUPS", "5"))
-    console_level = (console_level or os.environ.get("RR_CONSOLE_LEVEL", "ERROR")).upper()
-    file_level = (file_level or os.environ.get("RR_FILE_LEVEL", "INFO")).upper()
+        backups = int(os.environ.get("MINPLY_LOG_BACKUPS", "5"))
+    console_level = (console_level or os.environ.get("MINPLY_CONSOLE_LEVEL", "ERROR")).upper()
+    file_level = (file_level or os.environ.get("MINPLY_FILE_LEVEL", "INFO")).upper()
 
     for h in list(log.handlers):
         h.close()
@@ -64,7 +64,7 @@ def setup_logging(log_dir=None, max_mb=None, backups=None,
     if max_mb and max_mb > 0:      # bounded rotating journal; max_mb<=0 -> /dev/null
         os.makedirs(log_dir, exist_ok=True)
         fh = logging.handlers.RotatingFileHandler(
-            os.path.join(log_dir, "rr_optimiser.log"),
+            os.path.join(log_dir, "constrained_search.log"),
             maxBytes=int(max_mb * 1024 * 1024), backupCount=backups, encoding="utf-8")
         fh.setLevel(file_level)
         fh.setFormatter(logging.Formatter("%(asctime)s %(levelname)s %(message)s"))
@@ -78,7 +78,7 @@ def setup_logging(log_dir=None, max_mb=None, backups=None,
 # panel costs ~1-3 s/eval; a GA case is ~9 ply-steps x pop*(gens+1) ~= 540 evals, a few
 # minutes. Defaults leave generous head-room, then abort. A search that legitimately
 # needs more is, by policy, a cluster job (COMPOSITE_TARGET=cluster lifts the caps), not
-# a laptop job -- that is exactly what melted the Mac for 13 h.
+# a laptop job -- that once kept a local machine busy for 13 h.
 # Single definition of the load multiplier applied to the nominal case loads. Both this
 # module and optimisers/metaheuristics.py read it: they used to carry divergent defaults
 # (1.0 here, 0.44 there), so running the latter as a module silently loaded the panel at
@@ -98,21 +98,21 @@ class Budget:
     """Hard local cap on a single (problem, method) optimisation run.
 
     Env overrides (used when the matching arg is None):
-      RR_MAX_SECONDS_PER_CASE  wall-clock ceiling, seconds   (default 1200 = 20 min)
-      RR_MAX_EVALS_PER_CASE    FE-evaluation ceiling          (default 2000)
+      MINPLY_MAX_SECONDS_PER_CASE  wall-clock ceiling, seconds   (default 1200 = 20 min)
+      MINPLY_MAX_EVALS_PER_CASE    FE-evaluation ceiling          (default 2000)
       COMPOSITE_TARGET=cluster          lift all caps (cluster run)
-      RR_ALLOW_LONG=1          lift all caps (explicit opt-in)
+      MINPLY_ALLOW_LONG=1          lift all caps (explicit opt-in)
     """
 
     def __init__(self, max_seconds=None, max_evals=None, allow_long=None,
                  clock=time.monotonic):
         if allow_long is None:
             allow_long = (os.environ.get("COMPOSITE_TARGET", "").lower() == "cluster"
-                          or os.environ.get("RR_ALLOW_LONG", "0") == "1")
+                          or os.environ.get("MINPLY_ALLOW_LONG", "0") == "1")
         if max_seconds is None:
-            max_seconds = float(os.environ.get("RR_MAX_SECONDS_PER_CASE", "1200"))
+            max_seconds = float(os.environ.get("MINPLY_MAX_SECONDS_PER_CASE", "1200"))
         if max_evals is None:
-            max_evals = int(os.environ.get("RR_MAX_EVALS_PER_CASE", "2000"))
+            max_evals = int(os.environ.get("MINPLY_MAX_EVALS_PER_CASE", "2000"))
         self.allow_long = allow_long
         self.max_seconds = None if allow_long else float(max_seconds)
         self.max_evals = None if allow_long else int(max_evals)
@@ -156,7 +156,7 @@ assert MAT == ["*MATERIAL, NAME=layer", "*ELASTIC, TYPE=ENGINEERING CONSTANTS",
                "*DENSITY", "1.62e-09,"], MAT
 
 # 3 buckling load cases (axial always -1000) mapped from Composite_buckling_{3,2,1}.inp
-# -> Giacomo's email targets >15 / >8 / >5.
+# -> the reference targets >15 / >8 / >5.
 CASES = {
     # Clean in-plane validation cases (2026-06-05): the campaign is restricted to in-plane
     # loading, so torsion is zero here.
@@ -186,7 +186,7 @@ ALPHABETS = {"set1": [0, 45, -45, 90], "set2": [0, 30, -30, 45, -45, 60, -60, 90
 # import cycle. See that module's docstring for why the language is regular.
 try:
     from optimisers.laminate_language import adiff, sample_compliant_half
-except ImportError:                       # run as a script from inside code/optimisers/
+except ImportError:                       # run as a script from inside optimisers/
     from laminate_language import adiff, sample_compliant_half
 
 
@@ -312,7 +312,7 @@ def make_ccx_deck(seq, case, mesh=None):
         nx, ny = mesh[0], mesh[1]
         lx, ly = (mesh[2], mesh[3]) if len(mesh) >= 4 else (LX, LY)
         ID, NODES, ELEMS = _nodes_elems(nx, ny, lx, ly)
-    L = ["*HEADING", "rr shell optimiser candidate", "*NODE"]
+    L = ["*HEADING", "shell optimiser candidate", "*NODE"]
     L += [f"{n}, {x:.4f}, {y:.4f}, 0.0" for n, x, y in NODES]
     L.append("*ELEMENT, TYPE=S8R, ELSET=EALL")
     L += [f"{e}, " + ", ".join(map(str, c)) for e, c in ELEMS]
@@ -343,24 +343,24 @@ def make_ccx_deck(seq, case, mesh=None):
 class SolverFailure(RuntimeError):
     """The FE solve did not produce a result. NOT a bad candidate: a failure.
 
-    Esiste perche' fino al 26/08/2026 ogni guasto di questa funzione (binario ccx assente,
-    exit code != 0 -- mai controllato --, .dat assente o troncato, regex che non matcha,
-    timeout) tornava -1.0, che e' anche un fattore di buckling POSSIBILE (i fattori negativi
-    esistono: carico invertito). Il GA lo trattava da candidato pessimo. Dimostrato: una
-    campagna intera lanciata senza solutore terminava con un "INFEASIBLE up to N ply" pulito e
-    la console muta (la policy di log e' errors-only e il warning finiva nel journal ruotato),
-    e la certificazione di exp7 sarebbe passata con gap 0,00%.
+    It exists because until 26/08/2026 every failure of this function (ccx binary missing,
+    exit code != 0 -- never checked --, .dat missing or truncated, regex that does not match,
+    timeout) returned -1.0, which is also a POSSIBLE buckling factor (negative factors
+    exist: reversed load). The GA treated it as a poor candidate. Demonstrated: a
+    whole campaign launched without a solver ended with a clean "INFEASIBLE up to N ply" and
+    a silent console (the log policy is errors-only and the warning ended up in the rotated journal),
+    and the certification of exp7 would have passed with a gap of 0.00%.
     """
 
 
-# Valvola di sicurezza per gli esperimenti che PROVANO deliberatamente i guasti: se settata,
-# si torna alla sentinella storica. Non usarla in una campagna.
+# Safety valve for the experiments that deliberately TEST failures: if set,
+# the historical sentinel is restored. Do not use it in a campaign.
 _ALLOW_SENTINEL = os.environ.get("CCX_ALLOW_FAILURE_SENTINEL", "0") == "1"
-SOLVER_FAILURES = 0          # contatore di processo, letto dagli esperimenti che lo riportano
+SOLVER_FAILURES = 0          # process counter, read by the experiments that report it
 
 
 def _solver_failed(msg: str, exc: Exception | None = None):
-    """Un guasto del solutore: contalo, dillo a livello ERROR (che la console vede), e alzalo."""
+    """A solver failure: count it, say so at ERROR level (which the console sees), and raise it."""
     global SOLVER_FAILURES
     SOLVER_FAILURES += 1
     log.error("buckling eval: %s -- NON e' un candidato pessimo, e' un guasto del solutore", msg)
@@ -403,12 +403,12 @@ DISP_MAX, SIGMA_MAX, PEEL_MAX = 1.1, 700.0, 10.0   # constraints 6, 5 (in-plane)
 
 
 def _delam_Q(seq, sload):
-    """Q dal solutore solido. Un GUASTO alza, non torna None.
+    """Q from the solid solver. A FAILURE raises, it does not return None.
 
-    `interlaminar` segnala il guasto con un dict {"error": ...} SENZA la chiave Q: i due loop
-    di questo modulo facevano `.get("Q")` e ottenevano None, che poi finiva nel ramo
-    `status="delam"` -- cioe' un guasto del solutore era indistinguibile da "calcolato, e Q>=1",
-    e lo sweep ascendente proseguiva come se il vincolo fosse stato misurato e violato.
+    `interlaminar` signals the failure with a dict {"error": ...} WITHOUT the key Q: the two loops
+    of this module did `.get("Q")` and got None, which then ended up in the `status="delam"`
+    branch -- i.e. a solver failure was indistinguishable from "computed, and Q>=1",
+    and the ascending sweep carried on as if the constraint had been measured and violated.
     """
     from fe.interlaminar import interlaminar
     il = interlaminar(seq, axial=sload["axial"], side=sload["side"], nx=20, ny=10)
@@ -419,9 +419,9 @@ def _delam_Q(seq, sload):
 
 
 def _violated():
-    """Dict di vincoli violati. Porta le STESSE chiavi del dict di successo, `peel_max`
-    compresa: i due dict divergevano, e un consumatore che facesse `m["peel_max"]` andava in
-    KeyError sul ramo d'errore, o -- con `.get` -- in un altro None silenzioso."""
+    """Dict of violated constraints. It carries the SAME keys as the success dict, `peel_max`
+    included: the two dicts used to diverge, and a consumer doing `m["peel_max"]` hit a
+    KeyError on the error branch, or -- with `.get` -- another silent None."""
     inf = float("inf")
     return dict(disp=inf, sx=inf, sy=inf, peel=inf, peel_max=inf, ishear=inf)
 
@@ -459,7 +459,7 @@ def static_metrics(args):
         sx = sy = 0.0
         szz, ishv = [], []
         instress = False
-        nstress = 0                  # righe del blocco STRESS effettivamente lette (vedi sotto)
+        nstress = 0                  # STRESS-block rows actually read (see below)
         for ln in frd.splitlines():
             s = ln.lstrip()
             if s.startswith("-4") and "STRESS" in ln:
@@ -473,12 +473,12 @@ def static_metrics(args):
                     nstress += 1
                     sx = max(sx, abs(v[0])); sy = max(sy, abs(v[1]))
                     szz.append(abs(v[2])); ishv.append(max(abs(v[4]), abs(v[5])))
-        # Le due meta' di questa funzione avevano polarita' OPPOSTE: lo spostamento e'
-        # fail-closed (`default=inf`), lo sforzo era fail-open (sx=sy=0.0 di partenza, e il 95o
-        # percentile di una lista vuota vale 0.0). Un .frd con blocco DISP ma SENZA blocco
-        # STRESS -- output troncato, `*EL FILE` perso, scrittura interrotta -- dava quindi
-        # disp finito e TUTTE le metriche di sforzo a 0.0 MPa, e il gate
-        # `sx <= SIGMA_MAX and sy <= SIGMA_MAX` passava. Ora manca il blocco = vincoli violati.
+        # The two halves of this function had OPPOSITE polarities: the displacement is
+        # fail-closed (`default=inf`), the stress was fail-open (sx=sy=0.0 to start with, and the 95th
+        # percentile of an empty list is 0.0). A .frd with a DISP block but NO STRESS block
+        # -- truncated output, lost `*EL FILE`, interrupted write -- therefore gave a
+        # finite disp and ALL the stress metrics at 0.0 MPa, and the gate
+        # `sx <= SIGMA_MAX and sy <= SIGMA_MAX` passed. Now a missing block = violated constraints.
         if nstress == 0:
             log.error("static eval: nessuna riga nel blocco STRESS (frd di %d byte) -- "
                       "vincoli di resistenza trattati come VIOLATI, non come soddisfatti",
@@ -658,7 +658,7 @@ def _run_optimiser(optimiser, case, n, alpha, pool, rng, guided=False):
     """Route to the requested metaheuristic and return (bf, seq).
 
     "GA" stays on the in-module guideline-aware ga_best (so guided= keeps working and
-    backward compatibility is preserved). "ACO"/"PSO" delegate to rr_metaheuristics,
+    backward compatibility is preserved). "ACO"/"PSO" delegate to metaheuristics,
     whose ga/aco/pso read the alphabet from the module global ALPHA -- we set it
     explicitly per call so the chosen alphabet is honoured (never silent).
     """

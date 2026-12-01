@@ -138,14 +138,14 @@ BENCHMARKS: list[Benchmark] = [
 # the author's own analytical predictions (Table 8, lb) -- a second yardstick: our FE and his
 # in-house buckling code solve the same idealised problem, so they should agree with EACH
 # OTHER more closely than either agrees with the test.
-# VERIFICATI sulla fonte primaria il 2026-08-26: NASA TP-3007, Table 8 "Analytic Buckling Loads,
-# Critical End-Shortenings, and Nominal Thicknesses for Plates Without Cutouts", pagina 17 della
-# scansione pubblica NTRS (19900016761). Tutti e sette coincidono, e coincidono anche gli spessori
-# nominali della stessa tabella con quelli usati qui. L'audit del 2026-07-20 li dava per NON
-# verificati e "plausibilmente digitalizzati da figura": era sbagliato. Attenzione se qualcuno
-# ricontrolla: l'OCR della scansione del 1990 scrive "9 272" con lo spazio delle migliaia e un
-# carico misurato come "579O", con la O maiuscola al posto dello zero -- una ricerca testuale
-# delle cifre non trova nulla e sembra un'assenza.
+# VERIFIED against the primary source on 2026-08-26: NASA TP-3007, Table 8 "Analytic Buckling Loads,
+# Critical End-Shortenings, and Nominal Thicknesses for Plates Without Cutouts", page 17 of the
+# public NTRS scan (19900016761). All seven coincide, and the nominal thicknesses of the same
+# table coincide with those used here as well. The audit of 2026-07-20 gave them as NOT
+# verified and "plausibly digitised from a figure": that was wrong. Beware if anyone
+# re-checks: the OCR of the 1990 scan writes "9 272" with a thousands space and a
+# measured load as "579O", with a capital O in place of the zero -- a text search
+# for the digits finds nothing and looks like an absence.
 ANALYTIC_LB = {'A1_aluminium': 1773, 'B1_0_10s': 9272, 'C1_90_10s': 2473, 'D1_0_90_5s': 6544,
                'E1_pm30_6s': 9898, 'F1_pm45_6s': 10962, 'G1_pm60_6s': 5944}
 
@@ -316,12 +316,12 @@ def p_critical(bm: Benchmark, nelx: int, nely: int) -> float:
     os.makedirs(OUTDIR, exist_ok=True)
     ref = bm.p_exp / 10.0 if bm.p_exp else REF_LOAD    # target a factor of ~10, safely > 1
     job = os.path.join(OUTDIR, f'{bm.key}_{nelx}x{nely}')
-    # I job persistono in _out/ e run_ccx non controlla il returncode: se ccx fallisce PRIMA di
-    # scrivere (binario assente, deck rotto, licenza), il .dat della run precedente -- magari di
-    # un altro materiale o di un'altra condizione al contorno -- veniva parsato come fresco. Le
-    # difese esistenti (factor<1 -> RuntimeError, .dat assente -> FileNotFoundError) non lo
-    # coprono. Si cancellano quindi gli output vecchi PRIMA del lancio, e si verifica che il
-    # .dat sia stato riscritto dopo l'.inp.
+    # The jobs persist in _out/ and run_ccx does not check the returncode: if ccx fails BEFORE
+    # writing (missing binary, broken deck, licence), the .dat of the previous run -- perhaps of
+    # another material or another boundary condition -- used to be parsed as fresh. The
+    # existing defences (factor<1 -> RuntimeError, missing .dat -> FileNotFoundError) do not
+    # cover it. The old outputs are therefore deleted BEFORE the launch, and it is checked that the
+    # .dat was rewritten after the .inp.
     for ext in ('.dat', '.frd', '.sta', '.cvg'):
         if os.path.exists(job + ext):
             os.remove(job + ext)

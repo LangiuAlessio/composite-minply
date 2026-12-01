@@ -1,41 +1,41 @@
-"""Pannello (B) della figura dei pitfall: il 298x e' ccx/Abaqus o ccx/guscio-validato?
+"""Panel (B) of the pitfall figure: is the 298x ccx/Abaqus or ccx/validated-shell?
 
-Il corpo del paper e la didascalia della Fig. 9 dicono che il solido C3D8I sbaglia il
-buckling "relative to the validated shell"; l'asse del pannello (B) dice invece
-"| ccx / Abaqus |". Sono due denominatori diversi e solo uno puo' essere quello giusto.
-La differenza e' operativa, non stilistica:
+The body of the paper and the caption of Fig. 9 say that the C3D8I solid gets the
+buckling wrong "relative to the validated shell"; the axis of panel (B) says instead
+"| ccx / Abaqus |". These are two different denominators and only one can be the right one.
+The difference is operational, not stylistic:
 
-  * denominatore = GUSCIO VALIDATO -> il 298x e' roba nostra, si rigenera in casa;
-  * denominatore = ABAQUS-SOLIDO   -> serve il numero del coautore (G. Canale).
+  * denominator = VALIDATED SHELL -> the 298x is our own material, it is regenerated in-house;
+  * denominator = ABAQUS-SOLID    -> the co-author's number is needed (G. Canale).
 
-Questo script decide la questione misurando il rapporto solido/guscio con ccx da solo.
-Se il solido sbagliasse davvero di ~300x contro il guscio validato, il rapporto si
-vedrebbe qui.
+This script settles the question by measuring the solid/shell ratio with ccx alone.
+If the solid really were wrong by ~300x against the validated shell, the ratio
+would show up here.
 
-DECK DI VALIDAZIONE, identificato il 2026-07-20. La Tabella 7 del paper non dichiara
-la sequenza usata e il deck ("rr_shell_composite.py" in VALIDATION.md) non e' mai
-esistito in questo bundle. E' stato ritrovato per ricerca diretta sulla mesh a 661 nodi
-di `constrained_search`: e' il quasi-isotropo a 60 ply [0/45/-45/90]x15 (6.0 mm, lo
-stesso spessore che VALIDATION.md attribuisce al laminato di riferimento), che riproduce
-ENTRAMBE le righe di buckling della tabella (canarino 1 sotto).
+VALIDATION DECK, identified on 2026-07-20. Table 7 of the paper does not state
+the sequence used and the deck ("shell_composite.py" in VALIDATION.md) never
+existed in this bundle. It was found by direct search on the 661-node mesh
+of `constrained_search`: it is the 60-ply quasi-isotropic [0/45/-45/90]x15 (6.0 mm, the
+same thickness that VALIDATION.md attributes to the reference laminate), which reproduces
+BOTH buckling rows of the table (canary 1 below).
 
-CANARINI (criterio fissato prima di guardare i risultati):
-  1. il deck di validazione riproduce la colonna CalculiX della Tabella 7 entro lo 0.5%
-     (assiale 10.84, combinato 3.985), altrimenti non stiamo misurando quel pannello;
-  2. l'autovalore scala linearmente col carico di riferimento entro lo 0.1%
-     (BF x |axial| invariante), altrimenti siamo nella QUARTA failure mode del paper --
-     carico di riferimento oltre il critico, autovalore restituito semplicemente
-     sbagliato -- e ogni rapporto calcolato qui e' rumore;
-  3. ogni riga riportata ha BF > 1 su ENTRAMBI i modelli, per lo stesso motivo: il
-     carico di riferimento e' scelto piccolo apposta. Le righe che non lo rispettano
-     sono scartate, non mediate.
+CANARIES (criterion fixed before looking at the results):
+  1. the validation deck reproduces the CalculiX column of Table 7 within 0.5%
+     (axial 10.84, combined 3.985), otherwise we are not measuring that panel;
+  2. the eigenvalue scales linearly with the reference load within 0.1%
+     (BF x |axial| invariant), otherwise we are in the FOURTH failure mode of the paper --
+     reference load beyond the critical one, eigenvalue simply returned
+     wrong -- and every ratio computed here is noise;
+  3. every reported row has BF > 1 on BOTH models, for the same reason: the
+     reference load is chosen small on purpose. The rows that do not meet it
+     are discarded, not averaged.
 
-VERDETTO (soglia pre-registrata): il denominatore e' il guscio validato SOLO se qualche
-configurazione supera un rapporto di 100x. Il 298 e' un fattore 300: se il massimo
-misurato resta di ordine 1, l'ipotesi "guscio" e' falsificata e il numero di Abaqus
-serve davvero.
+VERDICT (pre-registered threshold): the denominator is the validated shell ONLY if some
+configuration exceeds a ratio of 100x. The 298 is a factor of 300: if the maximum
+measured stays of order 1, the "shell" hypothesis is falsified and the Abaqus number
+is really needed.
 
-Uso:  CCX_BIN=ccx_2.21 PYTHONPATH=$PWD python3 experiments/exp12_solid_shell_buckling.py
+Usage:  CCX_BIN=ccx_2.21 PYTHONPATH=$PWD python3 experiments/exp12_solid_shell_buckling.py
 """
 from __future__ import annotations
 import json
@@ -44,22 +44,22 @@ import sys
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
-import optimisers.constrained_search as R          # noqa: E402  guscio S8R validato
-from fe.interlaminar import solid_buckling_factor  # noqa: E402  solido C3D8I
+import optimisers.constrained_search as R          # noqa: E402  validated S8R shell
+from fe.interlaminar import solid_buckling_factor  # noqa: E402  C3D8I solid
 
-# Il deck di validazione della Tabella 7 (vedi docstring).
+# The validation deck of Table 7 (see docstring).
 SEQ_REF = [0, 45, -45, 90] * 15
 PAPER_TABLE7 = {'axial': 10.84, 'combined': 3.985}
 
-# Carico di riferimento dello sweep: 10x sotto quello di validazione, per tenere BF > 1
-# ovunque e restare fuori dal regime patologico (canarino 3).
+# Reference load of the sweep: 10x below the validation one, to keep BF > 1
+# everywhere and stay out of the pathological regime (canary 3).
 AXIAL = -100.0
 
-# asse 1: spessore. asse 2: risoluzione nel piano. Il paper accusa "thin OR under-resolved".
+# axis 1: thickness. axis 2: in-plane resolution. The paper blames "thin OR under-resolved".
 PLY_COUNTS = [4, 8, 12, 16, 20, 24, 32, 40, 60]
 MESHES = [(2, 1), (4, 2), (5, 3), (10, 5), (20, 10)]
 
-RATIO_GATE = 100.0   # sotto questo, "denominatore = guscio validato" e' falsificato
+RATIO_GATE = 100.0   # below this, "denominator = validated shell" is falsified
 OUT = Path(__file__).resolve().parents[1] / 'data' / 'exp12_solid_shell_buckling.json'
 
 
@@ -68,12 +68,12 @@ def shell_bf(seq, axial, side=0.0):
 
 
 def quasi_iso(n):
-    """Le prime n ply della sequenza quasi-isotropa di riferimento."""
+    """The first n plies of the reference quasi-isotropic sequence."""
     return ([0, 45, -45, 90] * (n // 4 + 1))[:n]
 
 
 def main() -> None:
-    # --- canarino 1: il deck di validazione e' davvero quello della Tabella 7 ----------
+    # --- canary 1: the validation deck really is that of Table 7 ----------------------
     got = {'axial': shell_bf(SEQ_REF, -1000.0),
            'combined': shell_bf(SEQ_REF, -1000.0, side=5000.0)}
     print('=== CANARINO 1 — il deck di validazione riproduce la Tabella 7 ===')
@@ -84,7 +84,7 @@ def main() -> None:
             sys.exit(f"exp12: il deck NON riproduce la riga '{k}' della Tabella 7 "
                      f"({got[k]:.4f} vs {paper}): non stiamo misurando il pannello (B)")
 
-    # --- canarino 2: l'autovalore scala col carico (quarta failure mode) ---------------
+    # --- canary 2: the eigenvalue scales with the load (fourth failure mode) -----------
     print('\n=== CANARINO 2 — linearita\' dell\'autovalore nel carico di riferimento ===')
     scaled = []
     for ax in (-1000.0, -100.0, -10.0):
@@ -98,7 +98,7 @@ def main() -> None:
         sys.exit(f"exp12: l'autovalore NON scala col carico ({spread:.3f}%): siamo nella "
                  f"quarta failure mode, i rapporti sotto sarebbero rumore")
 
-    # --- misura: solido C3D8I vs guscio validato --------------------------------------
+    # --- measurement: C3D8I solid vs validated shell ----------------------------------
     rows, skipped = [], []
     print(f"\n=== SWEEP SPESSORE (un elemento per ply, mesh 20x10, axial {AXIAL:.0f}) ===")
     print(f"{'ply':>4} {'t[mm]':>6} {'guscio':>10} {'solido':>10} {'solido/guscio':>14}")
@@ -108,7 +108,7 @@ def main() -> None:
         so = solid_buckling_factor(seq, axial=AXIAL, side=0.0, nx=20, ny=10)
         row = {'axis': 'thickness', 'plies': n, 'thickness_mm': round(n * 0.1, 3),
                'nx': 20, 'ny': 10, 'shell_bf': sh, 'solid_bf': so}
-        # canarino 3: sotto BF=1 il carico di riferimento supera il critico -> riga nulla
+        # canary 3: below BF=1 the reference load exceeds the critical one -> null row
         if so is None or sh is None or sh <= 1.0 or so <= 1.0:
             row['skipped'] = 'BF <= 1 (carico oltre il critico) o ccx senza autovalore'
             skipped.append(row)
@@ -134,7 +134,7 @@ def main() -> None:
         rows.append(row)
         print(f"  solido {nx:>2}x{ny:<2}: BF {so:>10.4f}   solido/guscio = {row['ratio']:>7.3f}")
 
-    # --- verdetto ---------------------------------------------------------------------
+    # --- verdict ----------------------------------------------------------------------
     worst = max(rows, key=lambda r: max(r['ratio'], 1.0 / r['ratio']))
     worst_ratio = max(worst['ratio'], 1.0 / worst['ratio'])
     print(f"\n=== VERDETTO ===")

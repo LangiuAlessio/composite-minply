@@ -32,17 +32,17 @@ from matplotlib.lines import Line2D
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from _style import AXIS, BLUE, GRID, INK, MDPI_LINEWIDTH_IN, REF, SECOND, SURFACE, style
 
-# ⚠️ I percorsi si calcolano dal BUNDLE, non da due livelli sopra. `parents[2]` funzionava solo
-# dentro il monorepo, dove questo repo si chiama `code/` e sta dentro la cartella del paper: in un
-# clone di composite-minply puntava alla directory SOPRA il clone, e i tre script delle figure
-# fallivano tutti -- cioe' `reproduce.sh` usciva in errore per ogni lettore.
+# ⚠️ The paths are computed from the BUNDLE, not from two levels up. `parents[2]` only worked
+# inside the monorepo, where this repo is called `code/` and sits inside the paper folder: in a
+# clone of composite-minply it pointed to the directory ABOVE the clone, and the three figure scripts
+# all failed -- i.e. `reproduce.sh` exited with an error for every reader.
 BUNDLE = Path(__file__).resolve().parents[1]
-# La figura si scrive accanto al paper se siamo nel monorepo, dentro il clone altrimenti.
+# The figure is written next to the paper if we are in the monorepo, inside the clone otherwise.
 _LEAF = BUNDLE.parent
 OUTDIR = _LEAF if (_LEAF / 'composite_opt.bib').is_file() else BUNDLE / 'figures' / '_out'
 OUTDIR.mkdir(parents=True, exist_ok=True)
 DATA = BUNDLE / 'data' / 'exp6_haftka_walsh.json'
-OUT = OUTDIR / 'RR_benchmark_haftka_walsh.pdf'
+OUT = OUTDIR / 'benchmark_haftka_walsh.pdf'
 
 
 def canary(d):
@@ -125,10 +125,10 @@ def main():
                label='Haftka-Walsh (1992), certified global optimum'),
         Line2D([], [], marker='o', ls='none', ms=3.6, color=BLUE, mec=SURFACE, mew=0.6,
                label='ours: GA in (a), exhaustive enumeration in (b)')],
-        # ⚠️ ncol=1, non 2. Il canvas ha larghezza FISSA (e' la larghezza di stampa, vedi il
-        # commento su savefig) e a due colonne l'etichetta allungata il 27/08 -- che distingue il
-        # pannello (a) dal (b) -- sbordava: nel PDF consegnato il «(b)» finale risultava TAGLIATO,
-        # e il manoscritto includeva la figura cosi'. Impilate, le due voci ci stanno intere.
+        # ⚠️ ncol=1, not 2. The canvas has a FIXED width (it is the printed width, see the
+        # comment on savefig) and with two columns the label lengthened on 27/08 -- which distinguishes
+        # panel (a) from (b) -- overflowed: in the delivered PDF the final «(b)» came out CUT,
+        # and the manuscript included the figure like that. Stacked, the two entries fit whole.
         loc='outside upper center', ncol=1, frameon=False,
         handletextpad=0.4, labelspacing=0.3, fontsize=7.0)
 

@@ -1,0 +1,158 @@
+{
+ "lp_bound_fe2_S8_N48_c2_side.json": {
+  "variables": 192,
+  "iterations": 10,
+  "accepted": 5,
+  "solves": 2334
+ },
+ "lp_bound_fe2_S8_N48_c2_side_cuts.json": {
+  "variables": 192,
+  "iterations": 13,
+  "accepted": 6,
+  "solves": 2726
+ },
+ "lp_bound_fe_S4_N46_c1_axial.json": {
+  "variables": 92,
+  "iterations": 3,
+  "accepted": 2,
+  "solves": 562
+ },
+ "lp_bound_fe_S4_N46_c1_axial_cuts.json": {
+  "variables": 92,
+  "iterations": 19,
+  "accepted": 9,
+  "solves": 1896
+ },
+ "lp_bound_fe_S4_N48_c1_axial.json": {
+  "variables": 96,
+  "iterations": 3,
+  "accepted": 2,
+  "solves": 586
+ },
+ "lp_bound_fe_S4_N48_c1_axial_cuts.json": {
+  "variables": 96,
+  "iterations": 7,
+  "accepted": 4,
+  "solves": 982
+ },
+ "lp_bound_fe_S4_N48_c2_side.json": {
+  "variables": 96,
+  "iterations": 27,
+  "accepted": 19,
+  "solves": 3932
+ },
+ "lp_bound_fe_S4_N48_c2_side_cuts.json": {
+  "variables": 96,
+  "iterations": 21,
+  "accepted": 12,
+  "solves": 2562
+ },
+ "lp_bound_fe_S4_N50_c2_side.json": {
+  "variables": 100,
+  "iterations": 30,
+  "accepted": 23,
+  "solves": 4906
+ },
+ "lp_bound_fe_S4_N50_c2_side_cuts.json": {
+  "variables": 100,
+  "iterations": 15,
+  "accepted": 10,
+  "solves": 2250
+ },
+ "lp_bound_fe_S4_N52_c3_combo.json": {
+  "variables": 104,
+  "iterations": 30,
+  "accepted": 23,
+  "solves": 5098
+ },
+ "lp_bound_fe_S4_N52_c3_combo_cuts.json": {
+  "variables": 104,
+  "iterations": 10,
+  "accepted": 7,
+  "solves": 1698
+ },
+ "lp_bound_fe_S4_N54_c3_combo.json": {
+  "variables": 108,
+  "iterations": 29,
+  "accepted": 21,
+  "solves": 4852
+ },
+ "lp_bound_fe_S4_N54_c3_combo_cuts.json": {
+  "variables": 108,
+  "iterations": 4,
+  "accepted": 3,
+  "solves": 878
+ },
+ "lp_bound_fe_S8_N46_c1_axial.json": {
+  "variables": 184,
+  "iterations": 5,
+  "accepted": 4,
+  "solves": 1858
+ },
+ "lp_bound_fe_S8_N46_c1_axial_cuts.json": {
+  "variables": 184,
+  "iterations": 7,
+  "accepted": 5,
+  "solves": 2232
+ },
+ "lp_bound_fe_S8_N48_c1_axial.json": {
+  "variables": 192,
+  "iterations": 5,
+  "accepted": 4,
+  "solves": 1938
+ },
+ "lp_bound_fe_S8_N48_c1_axial_cuts.json": {
+  "variables": 192,
+  "iterations": 8,
+  "accepted": 5,
+  "solves": 2330
+ },
+ "lp_bound_fe_S8_N48_c2_side.json": {
+  "variables": 192,
+  "iterations": 30,
+  "accepted": 14,
+  "solves": 5848
+ },
+ "lp_bound_fe_S8_N48_c2_side_cuts.json": {
+  "variables": 192,
+  "iterations": 32,
+  "accepted": 12,
+  "solves": 5080
+ },
+ "lp_bound_fe_S8_N50_c2_side.json": {
+  "variables": 200,
+  "iterations": 23,
+  "accepted": 13,
+  "solves": 5672
+ },
+ "lp_bound_fe_S8_N50_c2_side_cuts.json": {
+  "variables": 200,
+  "iterations": 30,
+  "accepted": 14,
+  "solves": 6088
+ },
+ "lp_bound_fe_S8_N52_c3_combo.json": {
+  "variables": 208,
+  "iterations": 23,
+  "accepted": 17,
+  "solves": 7568
+ },
+ "lp_bound_fe_S8_N52_c3_combo_cuts.json": {
+  "variables": 208,
+  "iterations": 15,
+  "accepted": 9,
+  "solves": 4208
+ },
+ "lp_bound_fe_S8_N54_c3_combo.json": {
+  "variables": 216,
+  "iterations": 19,
+  "accepted": 13,
+  "solves": 6112
+ },
+ "lp_bound_fe_S8_N54_c3_combo_cuts.json": {
+  "variables": 216,
+  "iterations": 18,
+  "accepted": 13,
+  "solves": 6110
+ }
+}

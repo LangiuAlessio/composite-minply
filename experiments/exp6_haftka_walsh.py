@@ -156,7 +156,7 @@ MIN_THICKNESS = {0.0: 10, 7.5: 10, 15.0: 12, 22.5: 12, 30.0: 14, 45.0: 14, 60.0:
 
 
 def min_thickness(ny_abs, nx=30.0, nmax_half=10):
-    """Our exact RR-style objective: smallest #plies (even, symmetric, balanced) such that a
+    """Our exact industrial-style objective: smallest #plies (even, symmetric, balanced) such that a
     feasible laminate exists (max-over-layup lambda_cr >= 1) under the load (Nx=nx, Ny=ny_abs).
     Exhaustive max-buckling per ply count (design space is small here). Returns (#plies, best_lam)."""
     for nhalf in range(2, nmax_half + 1):

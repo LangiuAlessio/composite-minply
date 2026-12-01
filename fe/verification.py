@@ -1,66 +1,65 @@
-"""Il verification layer come COMPONENTE: uno screen deterministico su un design consegnato.
+"""The verification layer as a COMPONENT: a deterministic screen on a delivered design.
 
-Perche' esiste (2026-08-26). Il manoscritto afferma che «every design an optimiser returns is
-screened by a deterministic rule layer against physical invariants before it is accepted» e che
-l'esito e' «a deterministic verdict (ok, suspect or rejected)». Fino a oggi **quel layer non
-esisteva**: i controlli vivevano sparsi dentro `optimise_case_ga`, `exp13`, `exp15` e `exp18`, e
-venivano applicati a mano ai design consegnati. Per un paper il cui contributo dichiarato numero
-due e' proprio questo layer, era il divario peggiore possibile fra cio' che il testo afferma e cio'
-che il codice contiene: un lettore che apre il bundle cerca questo file per primo.
+Why it exists (2026-08-26). The manuscript states that «every design an optimiser returns is
+screened by a deterministic rule layer against physical invariants before it is accepted» and that
+the outcome is «a deterministic verdict (ok, suspect or rejected)». Until today **that layer did not
+exist**: the checks lived scattered inside `optimise_case_ga`, `exp13`, `exp15` and `exp18`, and
+were applied by hand to the delivered designs. For a paper whose declared contribution number two
+is precisely this layer, it was the worst possible gap between what the text states and what the
+code contains: a reader who opens the bundle looks for this file first.
 
-I controlli **non sono riscritti qui**: sono gli stessi, spostati, cosi' che la campagna e lo screen
-usino un solo codice e non due copie libere di divergere.
+The checks are **not rewritten here**: they are the same ones, moved, so that the campaign and the screen
+use a single piece of code and not two copies free to diverge.
 
-QUATTRO CONTROLLI SU CINQUE FAILURE MODE, e il quinto non e' un'omissione:
+FOUR CHECKS FOR FIVE FAILURE MODES, and the fifth is not an omission:
 
-  1. chop a materiale debole      -> RISPOSTA AL LAYUP: due laminati che il chop rende
-                                     indistinguibili ([0]_n contro [90]_n) devono dare fattori
-                                     DIVERSI. Se coincidono, il modello non sta piu' vedendo il
-                                     laminato.
-  2. autovalore spurio nel solido -> INVARIANTE DI SCALA: BLF x |F| non dipende dal carico di
-     sotto-risolto                  riferimento. Se disperde, il numero non e' l'autovalore del
-                                     problema posto.
-  4. secondo modo al posto del     -> lo STESSO invariante di scala: quando il solutore cambia modo,
-     primo                           BLF x |F| salta di colpo.
-  5. il lettore del .frd scarta    -> COPERTURA: i record letti devono essere quanti i nodi attesi.
-     record in silenzio              Implementato dentro `interlaminar._parse_stress_grid`, che
-                                     alza; qui si espone come controllo a se'.
+  1. weak-material chop           -> LAYUP RESPONSE: two laminates that the chop makes
+                                     indistinguishable ([0]_n versus [90]_n) must give
+                                     DIFFERENT factors. If they coincide, the model is no longer seeing
+                                     the laminate.
+  2. spurious eigenvalue in the   -> SCALE INVARIANT: BLF x |F| does not depend on the reference
+     under-resolved solid            load. If it disperses, the number is not the eigenvalue of the
+                                     posed problem.
+  4. second mode instead of the   -> the SAME scale invariant: when the solver changes mode,
+     first                           BLF x |F| jumps abruptly.
+  5. the .frd reader silently     -> COVERAGE: the records read must be as many as the expected nodes.
+     drops records                   Implemented inside `interlaminar._parse_stress_grid`, which
+                                     raises; here it is exposed as a check in its own right.
 
-  3. singolarita' di bordo libero  -> **NON e' un controllo che scatta**, ed e' giusto che non lo
-                                     sia: e' la ragione per cui il criterio di delaminazione e'
-                                     mediato su una banda invece che puntuale. Si registra nel
-                                     verdetto come `by_construction`, perche' un layer che
-                                     dichiarasse cinque rilevatori su cinque mentirebbe di uno.
+  3. free-edge singularity        -> **it is NOT a check that fires**, and rightly so: it is the
+                                     reason why the delamination criterion is averaged over a band instead of
+                                     pointwise. It is recorded in the verdict as `by_construction`, because a layer that
+                                     declared five detectors out of five would lie about one.
 
-COSTO. L'invariante di scala richiede DUE solve di buckling per design invece di una: lo screen e'
-piu' caro di una valutazione, ed e' il motivo per cui gira sui design consegnati e non dentro il
-ciclo di ricerca.
+COST. The scale invariant requires TWO buckling solves per design instead of one: the screen is
+more expensive than an evaluation, and that is why it runs on the delivered designs and not inside the search
+loop.
 """
 from __future__ import annotations
 
 import math
 from dataclasses import dataclass, field, asdict
 
-#: Soglie dei controlli. Sono deliberatamente larghe: devono separare un guasto da un risultato,
-#: non misurare un'accuratezza. La dispersione dell'invariante misurata sul guscio validato e'
-#: 9e-5 %, quella sul crop patologico 9e4 %: fra i due c'e' spazio per otto ordini di grandezza.
-INVARIANT_TOL_PCT = 1.0      # oltre l'1% il fattore non e' piu' lo stesso autovalore
+#: Thresholds of the checks. They are deliberately wide: they must separate a fault from a result,
+#: not measure an accuracy. The dispersion of the invariant measured on the validated shell is
+#: 9e-5 %, that on the pathological crop 9e4 %: between the two there is room for eight orders of magnitude.
+INVARIANT_TOL_PCT = 1.0      # beyond 1% the factor is no longer the same eigenvalue
 
-#: Separazione minima fra due layup che il chop renderebbe indistinguibili.
-#: ⚠️ CALIBRATA SU MISURA, non scelta a occhio, e la prima versione era sbagliata: valeva 1.0 e
-#: NON mordeva, perche' i due valori col chop ([0]_24+36weak = 0.95, [90]_24+36weak = 0.99, exp15)
-#: distano gia' il 4%, cioe' passavano. Misurati il 2026-08-26 sul caso assiale i due laminati VERI
-#: a 24 ply: [0]_24 = 0.7401 e [90]_24 = 1.1527, che distano il **35.8%**. Fra il 4% del guasto e il
-#: 35.8% del sano c'e' un fattore nove, e la soglia sta in mezzo con margine da entrambe le parti.
-#: NB: la separazione dipende dal caso di carico — su taglio puro due layup possono stare piu'
-#: vicini. Per un caso diverso si rimisura e si passa `tol_pct`, non si tiene questo numero per fede.
+#: Minimum separation between two layups that the chop would make indistinguishable.
+#: ⚠️ CALIBRATED BY MEASUREMENT, not chosen by eye, and the first version was wrong: it was 1.0 and
+#: did NOT bite, because the two values with the chop ([0]_24+36weak = 0.95, [90]_24+36weak = 0.99, exp15)
+#: already differ by 4%, i.e. they passed. Measured on 2026-08-26 on the axial case, the two TRUE laminates
+#: at 24 plies: [0]_24 = 0.7401 and [90]_24 = 1.1527, which differ by **35.8%**. Between the 4% of the fault and the
+#: 35.8% of the healthy case there is a factor of nine, and the threshold sits in between with margin on both sides.
+#: NB: the separation depends on the load case — under pure shear two layups can be closer
+#: together. For a different case, re-measure and pass `tol_pct`, do not keep this number on faith.
 LAYUP_TOL_PCT = 15.0
 LAYUP_CALIBRAZIONE = {"caso": "c1_axial", "N": 24, "sano_pct": 35.8, "col_chop_pct": 4.0}
 
 
 @dataclass
 class Verdict:
-    """L'esito dello screen. `esito` in {ok, suspect, rejected}."""
+    """The outcome of the screen. `esito` in {ok, suspect, rejected}."""
     esito: str
     motivi: list = field(default_factory=list)
     misure: dict = field(default_factory=dict)
@@ -80,12 +79,12 @@ def _peggiore(a: str, b: str) -> str:
 
 
 def check_layup_response(bf_a: float, bf_b: float, tol_pct: float = LAYUP_TOL_PCT) -> tuple:
-    """Controllo 1. Due laminati che il chop renderebbe identici devono dare fattori BEN diversi.
+    """Check 1. Two laminates that the chop would make identical must give WELL different factors.
 
-    Torna (esito, misura). Non decide quale sia «giusto»: decide se il modello sta ancora
-    guardando il laminato. La soglia e' calibrata (vedi LAYUP_CALIBRAZIONE): col chop i due
-    fattori collassano entrambi verso ~1 e distano pochi punti percentuali, senza il chop distano
-    decine.
+    Returns (outcome, measurement). It does not decide which one is "right": it decides whether the model is still
+    looking at the laminate. The threshold is calibrated (see LAYUP_CALIBRAZIONE): with the chop both
+    factors collapse towards ~1 and differ by a few percentage points, without the chop they differ
+    by tens.
     """
     if bf_a <= 0 or bf_b <= 0:
         return "rejected", {"delta_pct": None, "nota": "un fattore non positivo: solve fallita"}
@@ -95,11 +94,11 @@ def check_layup_response(bf_a: float, bf_b: float, tol_pct: float = LAYUP_TOL_PC
 
 
 def check_scale_invariant(pairs, tol_pct: float = INVARIANT_TOL_PCT) -> tuple:
-    """Controlli 2 e 4. `pairs` = [(carico_di_riferimento, BLF), ...], almeno due.
+    """Checks 2 and 4. `pairs` = [(reference_load, BLF), ...], at least two.
 
-    L'autovalore di buckling lineare scala come 1/|F|, quindi BLF x |F| e' invariante. Se disperde,
-    o il numero non e' l'autovalore del problema posto (modo locale spurio), oppure il solutore ha
-    restituito un modo diverso: sono i failure mode 2 e 4, e il controllo e' lo stesso.
+    The linear buckling eigenvalue scales as 1/|F|, so BLF x |F| is invariant. If it disperses,
+    either the number is not the eigenvalue of the posed problem (spurious local mode), or the solver
+    returned a different mode: these are failure modes 2 and 4, and the check is the same.
     """
     if len(pairs) < 2:
         return "suspect", {"nota": "meno di due punti: l'invariante non e' verificabile"}
@@ -114,11 +113,11 @@ def check_scale_invariant(pairs, tol_pct: float = INVARIANT_TOL_PCT) -> tuple:
 
 
 def check_coverage(letti: int, attesi: int) -> tuple:
-    """Controllo 5. Il lettore deve riempire ogni nodo della griglia che dichiara.
+    """Check 5. The reader must fill every node of the grid it declares.
 
-    E' il controllo che il 26/08 ha scoperto un campo di sforzo riempito al 15,9%, con il resto a
-    zero: uno zero e' uno sforzo legittimo, quindi l'assenza non si vede sul valore. Si vede sul
-    CONTEGGIO, ed e' il motivo per cui questo controllo esiste in questa forma.
+    This is the check that on 26/08 discovered a stress field filled to 15.9%, with the rest at
+    zero: a zero is a legitimate stress, so the absence is not visible on the value. It is visible on the
+    COUNT, and that is why this check exists in this form.
     """
     if attesi <= 0:
         return "suspect", {"nota": "nessun nodo atteso: non c'e' niente da verificare"}
@@ -128,11 +127,11 @@ def check_coverage(letti: int, attesi: int) -> tuple:
 
 
 def check_constraints(metriche: dict, limiti: dict) -> tuple:
-    """Il gate sui vincoli fisici, che e' l'altra meta' del layer.
+    """The gate on the physical constraints, which is the other half of the layer.
 
-    ⚠️ Un vincolo NON VERIFICATO non e' un vincolo soddisfatto: se una misura manca, l'esito e'
-    `suspect`, mai `ok`. E' esattamente il tranello del caso assiale della campagna, dove un design
-    raggiungeva il target di buckling mentre la frequenza non era stata guardata.
+    ⚠️ A constraint that is NOT VERIFIED is not a satisfied constraint: if a measurement is missing, the outcome is
+    `suspect`, never `ok`. This is exactly the trap of the axial case of the campaign, where a design
+    reached the buckling target while the frequency had not been looked at.
     """
     motivi, esito = [], "ok"
     for nome, limite in limiti.items():
@@ -152,11 +151,11 @@ def check_constraints(metriche: dict, limiti: dict) -> tuple:
 
 def screen(*, layup_pair=None, scale_pairs=None, coverage=None,
            metriche=None, limiti=None) -> Verdict:
-    """Lo screen completo. Ogni argomento assente e' un controllo NON eseguito, e si vede.
+    """The complete screen. Every missing argument is a check NOT run, and this shows.
 
-    Un controllo non eseguito non alza il verdetto a `rejected`, ma lo tiene lontano da `ok`: il
-    verdetto dice cosa e' stato guardato, non solo cosa e' passato. Un layer che restituisse `ok`
-    per un design su cui non ha girato niente sarebbe peggio di nessun layer.
+    A check that was not run does not raise the verdict to `rejected`, but it keeps it away from `ok`: the
+    verdict says what was looked at, not only what passed. A layer that returned `ok`
+    for a design on which nothing was run would be worse than no layer.
     """
     v = Verdict(esito="ok", by_construction=[
         "free-edge singularity: il criterio di delaminazione e' mediato su una banda, non "

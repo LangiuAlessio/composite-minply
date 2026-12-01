@@ -2,7 +2,7 @@
 """
 Canale composite plate — frequency + buckling baseline (CalculiX).
 
-Concrete problem contributed by the coauthor Giacomo Canale (composites):
+Concrete problem of the reference case (composites):
   Flat rectangular CFRP plate 100 mm x 50 mm, 20 plies @ 0.125 mm = 2.5 mm laminate.
   Evaluate two constraints for a baseline layup:
     - 7th natural frequency (mode 7) > 60 Hz
@@ -16,7 +16,7 @@ Mesh: structured grid of 8-node quadratic shell elements (S8R), written directly
 in Python (a flat rectangle is trivial and this avoids fragile gmsh quad8 extraction).
 gmsh is used ONLY to export a STEP solid of the plate for CAD/visualization.
 
-Run:  source .venv/bin/activate && python cases/canale_plate.py
+Run:  source .venv/bin/activate && python fe/plate_model.py
 """
 from __future__ import annotations
 
@@ -34,7 +34,7 @@ import numpy as np
 # ----------------------------------------------------------------------------
 HERE = os.path.dirname(os.path.abspath(__file__))
 OUTDIR = os.path.join(HERE, "_out", "canale")
-from fe.ccx_bin import CCX          # un solo default per il binario ccx (audit F12)
+from fe.ccx_bin import CCX          # a single default for the ccx binary (audit F12)
 
 LX = 100.0          # mm, plate length along X (compression direction for buckling)
 LY = 50.0           # mm, plate width along Y
@@ -295,11 +295,11 @@ def _corner_node(m: Mesh, x: float, y: float) -> int:
 def run_ccx(jobpath_noext: str) -> str:
     job = os.path.basename(jobpath_noext)
     cwd = os.path.dirname(jobpath_noext)
-    # OMP_NUM_THREADS=1: era l'UNICO call-site del bundle senza questa guardia (7 su 8 ce
-    # l'hanno). L'eigensolve threaded di ccx<2.21 restituisce fattori sbagliati -- lo documenta
-    # fe/ccx_runner.py -- e su un host che esporta OMP_NUM_THREADS (tipico sui cluster) tutti i
-    # numeri di exp9/exp14/exp18 e di evaluate_layup sarebbero stati plausibili, mesh-converged
-    # e falsi, senza un segnale. Con ccx 2.21 resta il non-determinismo del threading.
+    # OMP_NUM_THREADS=1: this was the ONLY call site of the bundle without this guard (7 out of 8
+    # have it). The threaded eigensolve of ccx<2.21 returns wrong factors -- documented in
+    # fe/ccx_runner.py -- and on a host that exports OMP_NUM_THREADS (typical on clusters) all the
+    # numbers of exp9/exp14/exp18 and of evaluate_layup would have been plausible, mesh-converged
+    # and false, without any signal. With ccx 2.21 the non-determinism of threading remains.
     proc = subprocess.run([CCX, job], cwd=cwd, capture_output=True, text=True,
                           env={**os.environ, "OMP_NUM_THREADS": "1"})
     log = proc.stdout + "\n" + proc.stderr
@@ -455,7 +455,7 @@ def export_step(path: str):
     import gmsh
     gmsh.initialize()
     try:
-        gmsh.model.add("canale_plate")
+        gmsh.model.add("plate_model")
         gmsh.model.occ.addBox(0, 0, 0, LX, LY, THICK)
         gmsh.model.occ.synchronize()
         gmsh.write(path)

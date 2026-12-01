@@ -1,0 +1,73 @@
+FE campaign (node01, CalculiX), N=48, budget 688, runs 480
+  solve failures recorded in traces (value -1): P1GA 0, P1ACO 0, GACO 0, GGA 0
+         block    arm   n   inadm   hits  M2med    M4med    M4max   gen ms
+  -- S4 c1_axial: best 4.9137 target 4.8645; delivered 4.91 at N=48
+   S4 c1_axial   P1GA  20    0.0%   0/20    689   4.2425   4.5677    0.795
+   S4 c1_axial  P1ACO  20   87.1%   0/20    689   4.4144   4.7109    0.038
+   S4 c1_axial   GACO  20    0.0%   7/20    689   4.8130   4.9137    0.050
+   S4 c1_axial    GGA  20    0.0%   0/20    689   4.4943   4.7127    0.134
+  -- S4 c2_side: best 3.7218 target 3.6846; delivered 4.16 at N=50
+    S4 c2_side   P1GA  20    0.0%   0/20    689   3.5860   3.6643    0.801
+    S4 c2_side  P1ACO  20   88.2%   0/20    689   3.5181   3.6740    0.038
+    S4 c2_side   GACO  20    0.0%  20/20    141   3.7165   3.7218    0.052
+    S4 c2_side    GGA  20    0.0%   5/20    689   3.6559   3.7057    0.133
+  -- S4 c3_combo: best 3.0871 target 3.0562; delivered 4.28 at N=54
+   S4 c3_combo   P1GA  20    0.0%   0/20    689   2.8790   2.9765    0.791
+   S4 c3_combo  P1ACO  20   87.2%   0/20    689   2.8789   3.0204    0.037
+   S4 c3_combo   GACO  20    0.0%  18/20    268   3.0776   3.0871    0.053
+   S4 c3_combo    GGA  20    0.0%   0/20    689   2.9578   3.0546    0.133
+  -- S8 c1_axial: best 5.0943 target 5.0433; delivered 4.9 at N=48
+   S8 c1_axial   P1GA  20    0.0%   0/20    689   4.0156   4.4160   89.177
+   S8 c1_axial  P1ACO  20   92.0%   0/20    689   3.6234   4.4716    0.054
+   S8 c1_axial   GACO  20    0.0%   1/20    689   4.8901   5.0943    0.089
+   S8 c1_axial    GGA  20    0.0%   0/20    689   4.2127   4.7114    0.224
+  -- S8 c2_side: best 3.9972 target 3.9572; delivered 4.21 at N=50
+    S8 c2_side   P1GA  20    0.0%   0/20    689   3.6848   3.7762   89.598
+    S8 c2_side  P1ACO  20   86.2%   0/20    689   3.2263   3.6271    0.055
+    S8 c2_side   GACO  20    0.0%  20/20    143   3.9831   3.9972    0.089
+    S8 c2_side    GGA  20    0.0%   0/20    689   3.7616   3.8682    0.225
+  -- S8 c3_combo: best 3.2782 target 3.2454; delivered 4.38 at N=54
+   S8 c3_combo   P1GA  20    0.0%   0/20    689   2.9073   3.0025   89.084
+   S8 c3_combo  P1ACO  20   92.2%   0/20    689   2.5364   2.9925    0.055
+   S8 c3_combo   GACO  20    0.0%  18/20    313   3.2663   3.2782    0.091
+   S8 c3_combo    GGA  20    0.0%   0/20    689   2.9829   3.1218    0.224
+
+HF1-FE GACO fewer evaluations to target than P1ACO (one-sided, Holm, >=4/6)
+  S4 c1_axial: p asympt 2.27e-03  p exact 4.55e-03  -> Holm(max) 9.10e-03
+  S4 c2_side: p asympt 4.00e-09  p exact 5.00e-05  -> Holm(max) 3.00e-04
+  S4 c3_combo: p asympt 5.26e-08  p exact 5.00e-05  -> Holm(max) 3.00e-04
+  S8 c1_axial: p asympt 1.71e-01  p exact 4.96e-01  -> Holm(max) 4.96e-01
+  S8 c2_side: p asympt 3.98e-09  p exact 5.00e-05  -> Holm(max) 3.00e-04
+  S8 c3_combo: p asympt 5.27e-08  p exact 5.00e-05  -> Holm(max) 3.00e-04
+  -> HF1-FE CONFIRMED (5/6, criterion >= 4/6)
+
+HF2-FE GACO final best >= P1ACO (one-sided greater, Holm, >=4/6)
+  S4 c1_axial: p asympt 9.59e-08  p exact 5.00e-05  -> Holm(max) 3.00e-04
+  S4 c2_side: p asympt 3.39e-08  p exact 5.00e-05  -> Holm(max) 3.00e-04
+  S4 c3_combo: p asympt 3.93e-08  p exact 5.00e-05  -> Holm(max) 3.00e-04
+  S8 c1_axial: p asympt 3.39e-08  p exact 5.00e-05  -> Holm(max) 3.00e-04
+  S8 c2_side: p asympt 3.39e-08  p exact 5.00e-05  -> Holm(max) 3.00e-04
+  S8 c3_combo: p asympt 3.40e-08  p exact 5.00e-05  -> Holm(max) 3.00e-04
+  -> HF2-FE CONFIRMED (6/6, criterion >= 4/6)
+
+HF3-FE GACO vs P1GA: M2 and M4 two-sided, uncorrected, no equivalence claimed
+  S4 c1_axial: M2 p=0.00855 (hits GACO 7, P1GA 0)  M4 p=5e-05 (med GACO 4.8130 vs P1GA 4.2425)  gen ratio P1GA/GACO 15.8x
+  S4 c2_side: M2 p=5e-05 (hits GACO 20, P1GA 0)  M4 p=5e-05 (med GACO 3.7165 vs P1GA 3.5860)  gen ratio P1GA/GACO 15.5x
+  S4 c3_combo: M2 p=5e-05 (hits GACO 18, P1GA 0)  M4 p=5e-05 (med GACO 3.0776 vs P1GA 2.8790)  gen ratio P1GA/GACO 15.0x
+  S8 c1_axial: M2 p=1 (hits GACO 1, P1GA 0)  M4 p=5e-05 (med GACO 4.8901 vs P1GA 4.0156)  gen ratio P1GA/GACO 1004.9x
+  S8 c2_side: M2 p=5e-05 (hits GACO 20, P1GA 0)  M4 p=5e-05 (med GACO 3.9831 vs P1GA 3.6848)  gen ratio P1GA/GACO 1002.3x
+  S8 c3_combo: M2 p=5e-05 (hits GACO 18, P1GA 0)  M4 p=5e-05 (med GACO 3.2663 vs P1GA 2.9073)  gen ratio P1GA/GACO 980.8x
+
+HF4-FE ranking by median M4 (descriptive), and best admissible BLF found vs the delivered design
+  S4 c1_axial: GACO 4.813 > GGA 4.494 > P1ACO 4.414 > P1GA 4.243
+      best found 4.914 (GACO) at N=48 vs delivered 4.91 at N=48
+  S4 c2_side: GACO 3.717 > GGA 3.656 > P1GA 3.586 > P1ACO 3.518
+      best found 3.722 (GACO) at N=48 vs delivered 4.16 at N=50  [delivered design is THICKER: not a like-for-like comparison]
+  S4 c3_combo: GACO 3.078 > GGA 2.958 > P1GA 2.879 > P1ACO 2.879
+      best found 3.087 (GACO) at N=48 vs delivered 4.28 at N=54  [delivered design is THICKER: not a like-for-like comparison]
+  S8 c1_axial: GACO 4.890 > GGA 4.213 > P1GA 4.016 > P1ACO 3.623
+      best found 5.094 (GACO) at N=48 vs delivered 4.9 at N=48
+  S8 c2_side: GACO 3.983 > GGA 3.762 > P1GA 3.685 > P1ACO 3.226
+      best found 3.997 (GACO) at N=48 vs delivered 4.21 at N=50  [delivered design is THICKER: not a like-for-like comparison]
+  S8 c3_combo: GACO 3.266 > GGA 2.983 > P1GA 2.907 > P1ACO 2.536
+      best found 3.278 (GACO) at N=48 vs delivered 4.38 at N=54  [delivered design is THICKER: not a like-for-like comparison]

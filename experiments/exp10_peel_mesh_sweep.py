@@ -1,27 +1,27 @@
-"""Panel (C) della figura dei pitfall: la peel di bordo libero e' SINGOLARE.
+"""Panel (C) of the pitfall figure: the free-edge peel is SINGULAR.
 
-Ricostruisce i dati del pannello (C), che nel repo non erano mai stati salvati. Le due curve del pannello sono DUE VALUTATORI DIVERSI, non due
-post-processing dello stesso campo:
+Rebuilds the data of panel (C), which had never been saved in the repo. The two curves of the panel are TWO DIFFERENT
+EVALUATORS, not two post-processings of the same field:
 
-  rosso  "naive point-max"  -> massimo puntuale di |SZZ| dall'ESPANSIONE DEL
-                               GUSCIO S8R, cioe' `peel_max` di
+  red    "naive point-max"  -> pointwise maximum of |SZZ| from the S8R SHELL
+                               EXPANSION, i.e. `peel_max` of
                                `optimisers.constrained_search.static_metrics`.
-                               E' la quantita' che il docstring di quel modulo
-                               chiama esplicitamente "an ESTIMATE ... junk".
-  verde  "averaged"         -> criterio di Whitney-Nuismer mediato sul SOLIDO 3D,
-                               cioe' `Q`/`peel` di `fe.interlaminar.interlaminar`.
+                               This is the quantity that the docstring of that module
+                               explicitly calls "an ESTIMATE ... junk".
+  green  "averaged"         -> Whitney-Nuismer criterion averaged over the 3D SOLID,
+                               i.e. `Q`/`peel` of `fe.interlaminar.interlaminar`.
 
-Il punto della figura: il rosso NON converge sotto raffinamento (singolarita' di
-Pipes-Pagano), il verde si'.
+The point of the figure: the red one does NOT converge under refinement (Pipes-Pagano
+singularity), the green one does.
 
-STATO (2026-07-20): questo script fa il lato SOLIDO. Il lato GUSCIO (curva rossa,
-`peel_max` di static_metrics) e' ora in exp10b_shell_peel_mesh_sweep.py: il freeze
-della mesh in `constrained_search` -- NX,NY costanti di modulo, deck statico che
-moriva con "division by zero" oltre 20x10 -- e' stato sciolto (make_ccx_deck accetta
-mesh=(nx,ny), default byte-identical). Il point-max del guscio diverge 4.5x
-(10x6 .. 40x20), come il solido qui.
+STATUS (2026-07-20): this script does the SOLID side. The SHELL side (red curve,
+`peel_max` of static_metrics) is now in exp10b_shell_peel_mesh_sweep.py: the freeze
+of the mesh in `constrained_search` -- module-constant NX,NY, a static deck that
+died with "division by zero" beyond 20x10 -- has been lifted (make_ccx_deck accepts
+mesh=(nx,ny), default byte-identical). The shell point-max diverges 4.5x
+(10x6 .. 40x20), like the solid here.
 
-Uso:  CCX_BIN=ccx_2.21 PYTHONPATH=$PWD python3 experiments/exp10_peel_mesh_sweep.py
+Usage:  CCX_BIN=ccx_2.21 PYTHONPATH=$PWD python3 experiments/exp10_peel_mesh_sweep.py
 """
 from __future__ import annotations
 import json
@@ -32,37 +32,37 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 from fe.interlaminar import interlaminar  # noqa: E402
 
-SEQ = [0, 45, -45, 90] * 6          # 24 ply, il default documentato del modulo
+SEQ = [0, 45, -45, 90] * 6          # 24 plies, the documented default of the module
 MESHES = [(10, 6), (20, 10), (30, 16), (40, 20)]
 OUT = Path(__file__).resolve().parents[1] / 'data' / 'exp10_peel_mesh_sweep.json'
 
-# DUE casi di carico, e la ragione per cui non basta il primo (2026-08-26).
+# TWO load cases, and the reason why the first one is not enough (2026-08-26).
 #
-# `demo_compression` e' il caso storico di questo modulo (il vecchio fattore 0,44 applicato ai
-# carichi di riferimento): e' in COMPRESSIONE. Col parser .frd corretto -- prima scartava in
-# silenzio ogni riga con sigma_xx negativo, cioe' quasi tutte, sotto compressione -- si scopre
-# che li' il peel mediato e' **identicamente zero a ogni mesh**: la media di banda della sigma_zz
-# e' presa in parte positiva (<sigma_zz>+, per definizione del criterio) e sotto quel carico e'
-# ovunque compressiva. Il termine di peel del criterio si spegne e Q resta retto dai due termini
-# di taglio interlaminare. Il contrasto "massimo puntuale che diverge contro media che no" li'
-# non e' dimostrabile sul peel: la media non e' limitata, e' assente.
+# `demo_compression` is the historical case of this module (the old 0.44 factor applied to the
+# reference loads): it is in COMPRESSION. With the corrected .frd parser -- it used to silently
+# discard every row with negative sigma_xx, i.e. almost all of them, under compression -- one finds
+# that there the averaged peel is **identically zero at every mesh**: the band average of sigma_zz
+# is taken as its positive part (<sigma_zz>+, by definition of the criterion) and under that load it is
+# compressive everywhere. The peel term of the criterion switches off and Q is held up by the two
+# interlaminar shear terms. The contrast "pointwise maximum that diverges versus average that does not" cannot
+# be demonstrated there on the peel: the average is not bounded, it is absent.
 #
-# `campaign_S1` e' invece il carico che la campagna usa davvero (STATIC_LOAD del modulo di
-# ricerca, in trazione), e li' il contrasto esiste e si misura sul peel, che e' cio' che il paper
-# afferma. Si sweepano entrambi: il primo perche' e' la storia di questo esperimento e va tenuta,
-# il secondo perche' e' quello che sostiene il paragrafo del manoscritto.
+# `campaign_S1` is instead the load that the campaign actually uses (STATIC_LOAD of the
+# search module, in tension), and there the contrast exists and is measured on the peel, which is what the paper
+# states. Both are swept: the first because it is the history of this experiment and must be kept,
+# the second because it is what supports the paragraph of the manuscript.
 from optimisers.constrained_search import STATIC_LOAD  # noqa: E402
 
 LOAD_CASES = {
     'demo_compression': {'axial': -20000 * 0.44, 'side': 5000 * 0.44},
     'campaign_S1': {'axial': STATIC_LOAD['axial'], 'side': STATIC_LOAD['side']},
 }
-#: Il caso su cui poggia il pannello (C) della figura e la frase del manoscritto.
+#: The case on which panel (C) of the figure and the sentence of the manuscript rest.
 FIGURE_CASE = 'campaign_S1'
 
 
 def sweep(case_name: str, axial: float, side: float) -> list:
-    """Uno sweep di mesh su un caso di carico. Torna le righe, non le stampa e basta."""
+    """A mesh sweep on one load case. Returns the rows, not just prints them."""
     rows = []
     print(f"\n=== {case_name}: axial={axial:g}, side={side:g} ===")
     for nx, ny in MESHES:
@@ -78,7 +78,7 @@ def sweep(case_name: str, axial: float, side: float) -> list:
 
 
 def _factor(vals) -> float:
-    """max/min, che e' la convenzione con cui il manoscritto riporta i fattori dello sweep."""
+    """max/min, which is the convention with which the manuscript reports the sweep factors."""
     lo = min(vals)
     return float('inf') if lo == 0 else max(vals) / lo
 
@@ -95,18 +95,18 @@ def main() -> None:
               f" | Q {q_f:.2f}x {'crescente' if rows[-1]['Q'] > rows[0]['Q'] else 'decrescente'}")
         bc = [r['bc_resid'] for r in rows]
         if bc[-1] > bc[0]:
-            # Il residuo della condizione di superficie libera sulla tau recuperata dovrebbe
-            # essere ~0 e CALARE col raffinamento. Sale: il recupero per equilibrio si degrada
-            # sulle mesh fini. Non e' un effetto della correzione del parser -- e' un problema
-            # del recupero che la correzione ha smesso di mascherare, perche' un campo in gran
-            # parte azzerato rispettava benissimo una condizione di superficie libera.
+            # The residual of the free-surface condition on the recovered tau should be
+            # ~0 and DECREASE with refinement. It rises: the equilibrium recovery degrades
+            # on the fine meshes. It is not an effect of the parser correction -- it is a problem
+            # of the recovery that the correction has stopped masking, because a field largely
+            # zeroed satisfied a free-surface condition perfectly well.
             print(f"  ATTENZIONE: bc_resid cresce col raffinamento ({bc[0]:.3g} -> {bc[-1]:.3g} "
                   f"MPa): il recupero per equilibrio si degrada sulle mesh fini.")
         cases[name] = {'axial': ld['axial'], 'side': ld['side'], 'rows': rows,
                        'point_factor': point_f, 'peel_avg_factor': None if avg_f == float('inf') else avg_f,
                        'Q_factor': q_f, 'peel_avg_absent': avg_f == float('inf')}
 
-    # CANARINI, sul caso che sostiene la figura e la frase del manoscritto.
+    # CANARIES, on the case that supports the figure and the sentence of the manuscript.
     fig = cases[FIGURE_CASE]
     if fig['point_factor'] < 3.0:
         sys.exit(f"exp10: su {FIGURE_CASE} il point-max NON diverge "
@@ -127,7 +127,7 @@ def main() -> None:
                  'peel mediato e\' identicamente zero (la media di banda e\' presa in parte '
                  'positiva e li\' la sigma_zz media e\' compressiva), quindi il contrasto '
                  'peel-contro-peel non e\' dimostrabile su quel caso.',
-         # compatibilita': i consumatori storici leggevano 'rows' e 'axial'/'side'
+         # compatibility: the historical consumers read 'rows' and 'axial'/'side'
          'axial': cases[FIGURE_CASE]['axial'], 'side': cases[FIGURE_CASE]['side'],
          'rows': cases[FIGURE_CASE]['rows'],
          'cases': cases}, indent=1) + '\n')

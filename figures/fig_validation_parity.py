@@ -29,17 +29,17 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 from _style import (AMBER, AXIS, BLUE, GREEN, GRID, INK, MDPI_LINEWIDTH_IN, MUTED,
                     REF as RIVAL, SECOND, SURFACE, style)
 
-# ⚠️ I percorsi si calcolano dal BUNDLE, non da due livelli sopra. `parents[2]` funzionava solo
-# dentro il monorepo, dove questo repo si chiama `code/` e sta dentro la cartella del paper: in un
-# clone di composite-minply puntava alla directory SOPRA il clone, e i tre script delle figure
-# fallivano tutti -- cioe' `reproduce.sh` usciva in errore per ogni lettore.
+# ⚠️ The paths are computed from the BUNDLE, not from two levels up. `parents[2]` only worked
+# inside the monorepo, where this repo is called `code/` and sits inside the paper folder: in a
+# clone of composite-minply it pointed to the directory ABOVE the clone, and the three figure scripts
+# all failed -- i.e. `reproduce.sh` exited with an error for every reader.
 BUNDLE = Path(__file__).resolve().parents[1]
-# La figura si scrive accanto al paper se siamo nel monorepo, dentro il clone altrimenti.
+# The figure is written next to the paper if we are in the monorepo, inside the clone otherwise.
 _LEAF = BUNDLE.parent
 OUTDIR = _LEAF if (_LEAF / 'composite_opt.bib').is_file() else BUNDLE / 'figures' / '_out'
 OUTDIR.mkdir(parents=True, exist_ok=True)
 DATA = BUNDLE / 'experiments' / '_out' / 'exp9' / 'exp9_all_sources.json'
-OUT = OUTDIR / 'RR_experimental_validation.pdf'
+OUT = OUTDIR / 'experimental_validation.pdf'
 
 LB = 4.4482216152605  # N per lbf, as in exp9_experimental_validation.py
 

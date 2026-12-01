@@ -1,10 +1,17 @@
 Creative Commons Attribution 4.0 International (CC BY 4.0)
 https://creativecommons.org/licenses/by/4.0/
 
-Applies to the result artefacts in `data/`: the JSON records of the reported campaigns and the
-generated LaTeX table, plus the three Abaqus `.dat` result files.
+Applies to the result artefacts of this bundle:
 
-The code is under the MIT licence; see LICENSE.
+- `data/`: the JSON records of the toolchain experiments, the generated LaTeX table
+  (`tab_minply_generated.tex`) and the three Abaqus `.dat` result files described below;
+- `solids/`: the records of the campaigns of the Solids paper (`*_runs.json`, `*_runs.jsonl`, `*_setup.json`
+  and the other `*.json`/`*.jsonl` files: bounds, canaries, screens, recoveries, counts, timings), the
+  verdict files `OUTPUT_*.txt`, the generated tables `tab_*.tex`, the figures `fig_convergence_b.png`/`.pdf`,
+  `fig_dfa.tex` and `fig_loop.tex`, and the pre-registrations `PREREG_*.md` (in Italian, byte-identical
+  to the authors' repository; two carry a dated amendment appended after their campaign).
+
+The code (`*.py`, `*.sh`, `*.cpp`) is under the MIT licence; see LICENSE.
 
 CalculiX (`ccx`) is a separate work, distributed by its own authors under the GNU General Public
 License. This repository neither includes nor modifies it: it invokes an installed binary.

@@ -1,0 +1,73 @@
+cff-version: 1.2.0
+message: "If you use this software or its records, please cite the article and this software."
+title: "composite-minply"
+type: software
+license: MIT
+version: "1.2.0"
+date-released: "2026-11-20"
+doi: "10.5281/zenodo.22109868"
+repository-code: "https://github.com/LangiuAlessio/composite-minply"
+authors:
+  - family-names: Langiu
+    given-names: Alessio
+    orcid: "https://orcid.org/0000-0002-5706-7500"
+    affiliation: "CNR-ISMAR, Institute of Marine Sciences, Italy"
+  - family-names: Rubino
+    given-names: Felice
+    orcid: "https://orcid.org/0000-0002-2914-7722"
+    affiliation: "Department of Industrial Engineering, University of Salerno, Italy"
+  - family-names: Canale
+    given-names: Giacomo
+    orcid: "https://orcid.org/0000-0002-0876-3585"
+    affiliation: "College of Science and Engineering, University of Derby, UK"
+keywords:
+  - composite laminates
+  - stacking sequence
+  - manufacturing constraints
+  - heuristic optimisation
+  - buckling
+  - finite element analysis
+  - CalculiX
+preferred-citation:
+  type: article
+  title: "Stacking-sequence design of aero-engine laminates with guaranteed manufacturability"
+  authors:
+    - family-names: Langiu
+      given-names: Alessio
+    - family-names: Rubino
+      given-names: Felice
+    - family-names: Canale
+      given-names: Giacomo
+  journal: "Solids"
+  publisher:
+    name: "MDPI"
+  year: 2026
+  notes: "Submitted; in revision"
+references:
+  - type: article
+    title: "Counting and Sampling Manufacturable Stacking Sequences"
+    authors:
+      - family-names: Langiu
+        given-names: Alessio
+      - family-names: Rubino
+        given-names: Felice
+      - family-names: Canale
+        given-names: Giacomo
+    year: 2026
+    url: "https://arxiv.org/abs/2610.23146"
+    identifiers:
+      - type: other
+        value: "arXiv:2610.23146"
+  - type: software
+    title: "Counting and Sampling Manufacturable Stacking Sequences: code"
+    authors:
+      - family-names: Langiu
+        given-names: Alessio
+      - family-names: Rubino
+        given-names: Felice
+      - family-names: Canale
+        given-names: Giacomo
+    year: 2026
+    publisher:
+      name: "Zenodo"
+    doi: "10.5281/zenodo.23391634"

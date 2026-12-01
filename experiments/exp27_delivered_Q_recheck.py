@@ -1,18 +1,18 @@
-"""Rimisura il Q di delaminazione dei sei design consegnati, col parser .frd corretto.
+"""Re-measures the delamination Q of the six delivered designs, with the corrected .frd parser.
 
-Perche' esiste (2026-08-26). `fe/interlaminar._parse_stress_grid` estraeva il numero del nodo
-con `split()` su un formato a colonne fisse: ogni riga il cui PRIMO valore era negativo (cioe'
-sigma_xx in compressione) veniva scartata in silenzio e la cella restava 0.0. Misurato: nella
-configurazione di exp10 il campo era riempito al 15,9%, e il parser vecchio riproduce il numero
-pubblicato a dieci cifre significative -- quindi i Q consegnati sono stati calcolati su un campo
-in gran parte azzerato.
+Why this exists (2026-08-26). `fe/interlaminar._parse_stress_grid` extracted the node number
+with `split()` on a fixed-column format: every row whose FIRST value was negative (i.e.
+sigma_xx in compression) was silently discarded and the cell stayed at 0.0. Measured: in the
+exp10 configuration the field was filled to 15.9%, and the old parser reproduces the published
+number to ten significant figures -- so the delivered Q values were computed on a field that
+was largely zeroed.
 
-Questo modulo NON rifa' la ricerca: prende le sequenze gia' consegnate da
-data/exp3_minply_sequences.json e ricalcola SOLO il loro Q, con gli stessi carichi di exp3
-(STATIC_LOAD) e la stessa mesh (nx=20, ny=10). E' il modo economico di sapere se il vincolo di
-delaminazione regge ancora: la ricerca non va rifatta se il verdetto non cambia.
+This module does NOT redo the search: it takes the sequences already delivered from
+data/exp3_minply_sequences.json and recomputes ONLY their Q, with the same loads as exp3
+(STATIC_LOAD) and the same mesh (nx=20, ny=10). It is the cheap way to know whether the
+delamination constraint still holds: the search need not be redone if the verdict does not change.
 
-Uso:  CCX_BIN=/usr/bin/ccx PYTHONPATH=$PWD python3 -m experiments.exp27_delivered_Q_recheck
+Usage:  CCX_BIN=/usr/bin/ccx PYTHONPATH=$PWD python3 -m experiments.exp27_delivered_Q_recheck
 """
 from __future__ import annotations
 import json
@@ -31,14 +31,14 @@ OUT = DATA / 'exp27_delivered_Q_recheck.json'
 
 
 def _delivered() -> dict:
-    """I sei design DAVVERO consegnati nel paper, che non stanno tutti nello stesso file.
+    """The six designs REALLY delivered in the paper, which are not all in the same file.
 
-    ⚠️ Trappola pagata il 26/08/2026, alla prima stesura di questo modulo: il blocco
-    `delivered` di exp3 da' C1 a **46** ply, ma il C1 del paper e' quello a **48** ply, che
-    viene da exp3b (la ripetizione col vincolo di frequenza imposto: a 46 ply la frequenza non
-    passa). Leggendo solo exp3 si ricontrollavano quindi due design che il paper NON consegna,
-    cioe' 2 righe su 6 sbagliate, e nel modo peggiore: numeri plausibili, dello stesso ordine di
-    grandezza, sotto l'etichetta giusta.
+    ⚠️ Trap paid for on 26/08/2026, at the first draft of this module: the `delivered` block of
+    exp3 gives C1 at **46** plies, but the C1 of the paper is the **48**-ply one, which comes
+    from exp3b (the repetition with the frequency constraint imposed: at 46 plies the frequency
+    does not pass). Reading only exp3 would therefore have re-checked two designs that the paper
+    does NOT deliver, i.e. 2 rows out of 6 wrong, and in the worst way: plausible numbers, of
+    the same order of magnitude, under the right label.
     """
     out = {}
     e3 = json.loads(SRC.read_text())['delivered']

@@ -1,34 +1,34 @@
-"""Il residuo della condizione di superficie libera diverge, o si sposta soltanto?
+"""Does the free-surface condition residual diverge, or does it only move?
 
-Nasce il 2026-08-26, quando lo sweep di exp10 rigenerato col parser .frd corretto ha fatto scattare
-il controllo interno del modulo: `bc_resid` -- il massimo di |tau_xz| sulle facce esterne, che il
-recupero per equilibrio dovrebbe lasciare a zero -- CRESCE col raffinamento invece di calare, da
-12,6 a 74,2 MPa. Sembrava un degrado del recupero, cioe' del metodo su cui poggia tutto il blocco
-interlaminare.
+Born on 2026-08-26, when the exp10 sweep regenerated with the corrected .frd parser tripped
+the module's internal check: `bc_resid` -- the maximum of |tau_xz| on the outer faces, which the
+equilibrium recovery should leave at zero -- GROWS with refinement instead of falling, from
+12.6 to 74.2 MPa. It looked like a degradation of the recovery, i.e. of the method on which
+the whole interlaminar block rests.
 
-Non lo e'. Il massimo sta, a ogni mesh, nell'angolo dove l'incastro incontra un bordo libero, e
-cresce perche' il raffinamento risolve sempre meglio un campo singolare. Misurato a distanza
-FISICA costante dai bordi -- invece che a un numero costante di NODI, che col raffinamento si
-avvicina alla singolarita' -- il residuo non cresce affatto:
+It is not. At every mesh the maximum sits in the corner where the clamp meets a free edge, and
+it grows because refinement resolves a singular field better and better. Measured at a constant
+PHYSICAL distance from the edges -- instead of at a constant number of NODES, which with
+refinement gets closer to the singularity -- the residual does not grow at all:
 
-    margine  0 mm : 12,63 -> 74,24   (~h^-1,28, diverge)
-    margine  5 mm :  3,43 ->  1,96   (cala)
-    margine 10 mm :  0,80 ->  0,71   (piatto)
-    margine 20 mm :  0,23 ->  0,06   (~h^+0,93, convergenza del prim'ordine)
+    margin  0 mm : 12.63 -> 74.24   (~h^-1.28, diverges)
+    margin  5 mm :  3.43 ->  1.96   (falls)
+    margin 10 mm :  0.80 ->  0.71   (flat)
+    margin 20 mm :  0.23 ->  0.06   (~h^+0.93, first-order convergence)
 
-Cioe' il recupero e' consistente ovunque il campo sia liscio, ed e' il criterio mediato a ereditare
-la sensibilita' di strato limite, perche' la sua banda di media sta sul bordo libero per
-costruzione. Questo esperimento e' la misura, non il ragionamento: rieseguilo se qualcuno rimette
-mano allo smoothing, ai gradienti o all'integrazione attraverso lo spessore.
+That is, the recovery is consistent wherever the field is smooth, and it is the averaged
+criterion that inherits the boundary-layer sensitivity, because its averaging band lies on the
+free edge by construction. This experiment is the measurement, not the reasoning: re-run it if
+anyone touches the smoothing, the gradients or the through-thickness integration.
 
-⚠️ Trappola incontrata scrivendo la diagnosi, e vale in generale: una prima versione di questa
-sonda smussava anche le righe di bordo (con `np.roll`, quindi con avvolgimento periodico) mentre
-il modulo le lascia intatte. Con quel trattamento il residuo sembrava convergere, e la conclusione
--- "e' un artefatto dello smoothing a finestra decrescente" -- era SBAGLIATA e sarebbe finita nel
-paper. Una sonda che non riproduce il numero del modulo non sta misurando il modulo: il primo
-controllo e' che la colonna a finestra 3x3 dia esattamente i bc_resid di exp10.
+⚠️ Trap met while writing the diagnosis, and it holds in general: a first version of this
+probe also smoothed the edge rows (with `np.roll`, hence with periodic wrap-around) whereas
+the module leaves them untouched. With that treatment the residual seemed to converge, and the
+conclusion -- "it is an artefact of the decreasing-window smoothing" -- was WRONG and would have
+ended up in the paper. A probe that does not reproduce the module's number is not measuring the
+module: the first check is that the 3x3-window column gives exactly the bc_resid of exp10.
 
-Uso:  CCX_BIN=ccx_2.21 PYTHONPATH=$PWD python3 -m experiments.exp28_bc_residual_boundary_layer
+Usage:  CCX_BIN=ccx_2.21 PYTHONPATH=$PWD python3 -m experiments.exp28_bc_residual_boundary_layer
 """
 import os, subprocess, tempfile, shutil, math
 import numpy as np

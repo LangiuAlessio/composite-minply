@@ -1,0 +1,140 @@
+Campaign (b), node02, 960 runs, budget 688, 20 seeds; evals per run [688]
+          block    arm   inadm   hit4 M2pmed   M4med   M4max   gen ms  wall s none
+  -- S4 c1_axial (N=48): block best 4.9137; delivered 4.91
+    S4 c1_axial   GA-U   32.6%  10/20    499   3.930   4.700    0.010     593    1
+    S4 c1_axial   GA-G    0.0%  20/20      5   4.883   4.914    0.212     596    0
+    S4 c1_axial  ACO-U   82.3%  13/20    220   4.395   4.733    0.037     599    0
+    S4 c1_axial  ACO-G    0.0%  20/20     27   4.782   4.914    0.057     588    0
+    S4 c1_axial  PSO-U   93.5%  13/20    374   4.125   4.639    0.017     598    0
+    S4 c1_axial  PSO-G    0.0%  20/20     15   4.914   4.914    0.059     590    0
+    S4 c1_axial  DGA-F    0.0%  20/20      5   4.794   4.912    1.753     609    0
+    S4 c1_axial  DGA-D    0.0%  20/20      9   4.704   4.813    0.099     608    0
+  -- S4 c2_side (N=50): block best 4.1695; delivered 4.16
+     S4 c2_side   GA-U   27.9%   3/20    689   3.665   4.028    0.011     614    1
+     S4 c2_side   GA-G    0.0%  20/20     24   4.167   4.170    0.213     618    0
+     S4 c2_side  ACO-U   82.2%   5/20    689   3.885   4.091    0.039     627    0
+     S4 c2_side  ACO-G    0.0%  20/20     37   4.165   4.169    0.061     620    0
+     S4 c2_side  PSO-U   93.0%  13/20    598   4.035   4.133    0.018     623    0
+     S4 c2_side  PSO-G    0.0%  20/20     19   4.164   4.169    0.063     614    0
+     S4 c2_side  DGA-F    0.0%  20/20     40   4.135   4.163    1.712     631    0
+     S4 c2_side  DGA-D    0.0%  20/20     20   4.119   4.151    0.103     629    0
+  -- S4 c3_combo (N=54): block best 4.2970; delivered 4.28
+    S4 c3_combo   GA-U   23.2%   1/20    689   3.705   4.078    0.011     657    0
+    S4 c3_combo   GA-G    0.0%  20/20     31   4.276   4.297    0.238     658    0
+    S4 c3_combo  ACO-U   85.7%   8/20    689   3.947   4.241    0.042     668    0
+    S4 c3_combo  ACO-G    0.0%  20/20     42   4.259   4.297    0.066     659    0
+    S4 c3_combo  PSO-U   93.6%  14/20    452   4.068   4.220    0.019     661    0
+    S4 c3_combo  PSO-G    0.0%  20/20     34   4.266   4.291    0.069     654    0
+    S4 c3_combo  DGA-F    0.0%  20/20     38   4.218   4.264    1.764     671    0
+    S4 c3_combo  DGA-D    0.0%  20/20     40   4.189   4.288    0.113     671    0
+  -- S8 c1_axial (N=48): block best 5.1013; delivered 4.9
+    S8 c1_axial   GA-U   50.4%   6/20    689   3.663   4.829    0.011     603    1
+    S8 c1_axial   GA-G    0.0%  20/20      5   5.069   5.101    0.293     604    0
+    S8 c1_axial  ACO-U   84.0%   5/20    689   3.472   4.347    0.055     623    0
+    S8 c1_axial  ACO-G    0.0%  20/20     36   4.968   5.047    0.102     602    0
+    S8 c1_axial  PSO-U   98.3%  10/20    668   3.932   4.803    0.022     608    0
+    S8 c1_axial  PSO-G    0.0%  20/20     24   5.012   5.086    0.106     603    0
+    S8 c1_axial  DGA-F    0.0%  20/20     11   4.798   5.021  136.614     709    0
+    S8 c1_axial  DGA-D    0.0%  20/20     17   4.717   4.910    0.210     616    0
+  -- S8 c2_side (N=50): block best 4.4837; delivered 4.21
+     S8 c2_side   GA-U   40.9%   3/20    689   3.470   4.058    0.011     634    1
+     S8 c2_side   GA-G    0.0%  20/20     16   4.367   4.427    0.311     628    0
+     S8 c2_side  ACO-U   76.6%   2/20    689   3.510   4.226    0.058     646    2
+     S8 c2_side  ACO-G    0.0%  20/20     23   4.471   4.480    0.109     652    0
+     S8 c2_side  PSO-U   98.2%   4/20    689   3.685   4.140    0.023     634    0
+     S8 c2_side  PSO-G    0.0%  20/20     18   4.476   4.484    0.117     637    0
+     S8 c2_side  DGA-F    0.0%  20/20     35   4.232   4.313  142.492     737    0
+     S8 c2_side  DGA-D    0.0%  20/20     25   4.286   4.401    0.222     637    0
+  -- S8 c3_combo (N=54): block best 4.5789; delivered 4.38
+    S8 c3_combo   GA-U   44.9%   0/20    689   3.407   3.993    0.012     669    1
+    S8 c3_combo   GA-G    0.0%  20/20     24   4.456   4.532    0.341     669    0
+    S8 c3_combo  ACO-U   77.0%   0/20    689   3.167   3.869    0.062     694    2
+    S8 c3_combo  ACO-G    0.0%  20/20     30   4.565   4.577    0.118     688    0
+    S8 c3_combo  PSO-U   98.3%   3/20    689   3.617   4.205    0.024     677    0
+    S8 c3_combo  PSO-G    0.0%  20/20     24   4.570   4.579    0.133     676    0
+    S8 c3_combo  DGA-F    0.0%  20/20     37   4.336   4.407  133.768     777    0
+    S8 c3_combo  DGA-D    0.0%  20/20     27   4.300   4.391    0.249     672    0
+
+HB1-GA: GA-G reaches admissible BLF>=4 with fewer evaluations than GA-U (M2', one-sided)
+  S4 c1_axial: p asympt 3.20e-08  p exact 5.00e-05  -> Holm(max) 3.00e-04
+  S4 c2_side: p asympt 9.60e-09  p exact 5.00e-05  -> Holm(max) 3.00e-04
+  S4 c3_combo: p asympt 5.53e-09  p exact 5.00e-05  -> Holm(max) 3.00e-04
+  S8 c1_axial: p asympt 1.55e-08  p exact 5.00e-05  -> Holm(max) 3.00e-04
+  S8 c2_side: p asympt 1.83e-08  p exact 5.00e-05  -> Holm(max) 3.00e-04
+  S8 c3_combo: p asympt 3.96e-09  p exact 5.00e-05  -> Holm(max) 3.00e-04
+  -> CONFIRMED (6/6)
+
+HB2-GA: GA-G final best >= GA-U (M4, one-sided greater)
+  S4 c1_axial: p asympt 3.26e-08  p exact 5.00e-05  -> Holm(max) 3.00e-04
+  S4 c2_side: p asympt 3.38e-08  p exact 5.00e-05  -> Holm(max) 3.00e-04
+  S4 c3_combo: p asympt 3.40e-08  p exact 5.00e-05  -> Holm(max) 3.00e-04
+  S8 c1_axial: p asympt 3.39e-08  p exact 5.00e-05  -> Holm(max) 3.00e-04
+  S8 c2_side: p asympt 3.40e-08  p exact 5.00e-05  -> Holm(max) 3.00e-04
+  S8 c3_combo: p asympt 3.40e-08  p exact 5.00e-05  -> Holm(max) 3.00e-04
+  -> CONFIRMED (6/6)
+
+HB1-ACO: ACO-G reaches admissible BLF>=4 with fewer evaluations than ACO-U (M2', one-sided)
+  S4 c1_axial: p asympt 1.27e-07  p exact 5.00e-05  -> Holm(max) 3.00e-04
+  S4 c2_side: p asympt 1.47e-08  p exact 5.00e-05  -> Holm(max) 3.00e-04
+  S4 c3_combo: p asympt 4.77e-08  p exact 5.00e-05  -> Holm(max) 3.00e-04
+  S8 c1_axial: p asympt 1.47e-08  p exact 5.00e-05  -> Holm(max) 3.00e-04
+  S8 c2_side: p asympt 7.56e-09  p exact 5.00e-05  -> Holm(max) 3.00e-04
+  S8 c3_combo: p asympt 3.98e-09  p exact 5.00e-05  -> Holm(max) 3.00e-04
+  -> CONFIRMED (6/6)
+
+HB2-ACO: ACO-G final best >= ACO-U (M4, one-sided greater)
+  S4 c1_axial: p asympt 2.61e-07  p exact 5.00e-05  -> Holm(max) 3.00e-04
+  S4 c2_side: p asympt 3.39e-08  p exact 5.00e-05  -> Holm(max) 3.00e-04
+  S4 c3_combo: p asympt 9.59e-08  p exact 5.00e-05  -> Holm(max) 3.00e-04
+  S8 c1_axial: p asympt 3.40e-08  p exact 5.00e-05  -> Holm(max) 3.00e-04
+  S8 c2_side: p asympt 3.39e-08  p exact 5.00e-05  -> Holm(max) 3.00e-04
+  S8 c3_combo: p asympt 3.39e-08  p exact 5.00e-05  -> Holm(max) 3.00e-04
+  -> CONFIRMED (6/6)
+
+HB1-PSO: PSO-G reaches admissible BLF>=4 with fewer evaluations than PSO-U (M2', one-sided)
+  S4 c1_axial: p asympt 1.96e-07  p exact 5.00e-05  -> Holm(max) 3.00e-04
+  S4 c2_side: p asympt 3.12e-08  p exact 5.00e-05  -> Holm(max) 3.00e-04
+  S4 c3_combo: p asympt 3.23e-08  p exact 5.00e-05  -> Holm(max) 3.00e-04
+  S8 c1_axial: p asympt 2.67e-08  p exact 5.00e-05  -> Holm(max) 3.00e-04
+  S8 c2_side: p asympt 1.20e-08  p exact 5.00e-05  -> Holm(max) 3.00e-04
+  S8 c3_combo: p asympt 9.71e-09  p exact 5.00e-05  -> Holm(max) 3.00e-04
+  -> CONFIRMED (6/6)
+
+HB2-PSO: PSO-G final best >= PSO-U (M4, one-sided greater)
+  S4 c1_axial: p asympt 2.84e-08  p exact 5.00e-05  -> Holm(max) 3.00e-04
+  S4 c2_side: p asympt 3.94e-08  p exact 5.00e-05  -> Holm(max) 3.00e-04
+  S4 c3_combo: p asympt 3.40e-08  p exact 5.00e-05  -> Holm(max) 3.00e-04
+  S8 c1_axial: p asympt 3.39e-08  p exact 5.00e-05  -> Holm(max) 3.00e-04
+  S8 c2_side: p asympt 3.40e-08  p exact 5.00e-05  -> Holm(max) 3.00e-04
+  S8 c3_combo: p asympt 3.40e-08  p exact 5.00e-05  -> Holm(max) 3.00e-04
+  -> CONFIRMED (6/6)
+
+HB3 delivery GA: DGA-D vs DGA-F
+  S4 c1_axial: gen ratio F/D 17.7x  M2' p=0.392 (hits D 20, F 20)  M4 p=0.00072 (med D 4.704, F 4.794)
+  S4 c2_side: gen ratio F/D 16.6x  M2' p=0.0634 (hits D 20, F 20)  M4 p=0.0106 (med D 4.119, F 4.135)
+  S4 c3_combo: gen ratio F/D 15.7x  M2' p=0.579 (hits D 20, F 20)  M4 p=0.0572 (med D 4.189, F 4.218)
+  S8 c1_axial: gen ratio F/D 650.4x  M2' p=0.892 (hits D 20, F 20)  M4 p=0.0001 (med D 4.717, F 4.798)  -> time criterion MET
+  S8 c2_side: gen ratio F/D 642.7x  M2' p=0.0886 (hits D 20, F 20)  M4 p=0.00135 (med D 4.286, F 4.232)  -> time criterion MET
+  S8 c3_combo: gen ratio F/D 537.7x  M2' p=0.455 (hits D 20, F 20)  M4 p=0.381 (med D 4.300, F 4.336)  -> time criterion MET
+
+HB4 ranking by median M4 (descriptive), block best vs delivered at the same N
+  S4 c1_axial: PSO-G 4.914 > GA-G 4.883 > DGA-F 4.794 > ACO-G 4.782 > DGA-D 4.704 > ACO-U 4.395 > PSO-U 4.125 > GA-U 3.930
+      best 4.9137 (GA-G, seed 6) vs delivered 4.91 at N=48; median of the best arm 4.883
+  S4 c2_side: GA-G 4.167 > ACO-G 4.165 > PSO-G 4.164 > DGA-F 4.135 > DGA-D 4.119 > PSO-U 4.035 > ACO-U 3.885 > GA-U 3.665
+      best 4.1695 (GA-G, seed 2) vs delivered 4.16 at N=50; median of the best arm 4.167
+  S4 c3_combo: GA-G 4.276 > PSO-G 4.266 > ACO-G 4.259 > DGA-F 4.218 > DGA-D 4.189 > PSO-U 4.068 > ACO-U 3.947 > GA-U 3.705
+      best 4.2970 (GA-G, seed 1) vs delivered 4.28 at N=54; median of the best arm 4.276
+  S8 c1_axial: GA-G 5.069 > PSO-G 5.012 > ACO-G 4.968 > DGA-F 4.798 > DGA-D 4.717 > PSO-U 3.932 > GA-U 3.663 > ACO-U 3.472
+      best 5.1013 (GA-G, seed 17) vs delivered 4.9 at N=48; median of the best arm 5.069
+  S8 c2_side: PSO-G 4.476 > ACO-G 4.471 > GA-G 4.367 > DGA-D 4.286 > DGA-F 4.232 > PSO-U 3.685 > ACO-U 3.510 > GA-U 3.470
+      best 4.4837 (PSO-G, seed 18) vs delivered 4.21 at N=50; median of the best arm 4.476
+  S8 c3_combo: PSO-G 4.570 > ACO-G 4.565 > GA-G 4.456 > DGA-F 4.336 > DGA-D 4.300 > PSO-U 3.617 > GA-U 3.407 > ACO-U 3.167
+      best 4.5789 (PSO-G, seed 1) vs delivered 4.38 at N=54; median of the best arm 4.570
+
+M2 (secondary, pre-registered): DGA-D vs DGA-F, two-sided
+  S4 c1_axial: hits D 0, F 6, p=0.0206
+  S4 c2_side: hits D 7, F 14, p=0.0307
+  S4 c3_combo: hits D 3, F 1, p=0.478
+  S8 c1_axial: hits D 0, F 0, p=1
+  S8 c2_side: hits D 0, F 0, p=1
+  S8 c3_combo: hits D 0, F 0, p=1

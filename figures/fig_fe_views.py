@@ -209,27 +209,27 @@ def mode_figure(xy, U, mag, note: str | None = None, figsize=(4.19, 1.71),
                 elev=A.ELEV, azim=A.AZIM, rect=(0.0291, -0.3947, 1.1155, 2.0117),
                 roll=0.0, legend_xy=(0.0242, 0.2591), triad_xy=(0.3031, 0.2389),
                 triad_len=0.0509, note_xy=(0.6162, 0.2088)):
-    """Una vista modale come le disegnava il coautore in Abaqus: deformata in assonometria,
-    dodici bande, legenda `U, Magnitude` normalizzata a uno, triade degli assi.
+    """A modal view as the co-author drew it in Abaqus: deformed shape in axonometric view,
+    twelve bands, `U, Magnitude` legend normalised to one, axis triad.
 
-    La figura e' disegnata PICCOLA di proposito. Il manoscritto la stampa a larghezza di
-    colonna (circa 250 pt in due colonne): una figura sorgente da 7 pollici verrebbe ridotta
-    al 56%, e i corpi 7.5 pt della legenda arriverebbero al lettore a 4 pt. A questa
-    dimensione la scala e' quasi 1:1 e la legenda resta leggibile.
+    The figure is drawn SMALL on purpose. The manuscript prints it at column width
+    (about 250 pt in two columns): a 7-inch source figure would be reduced
+    to 56%, and the 7.5 pt legend text would reach the reader at 4 pt. At this
+    size the scale is nearly 1:1 and the legend stays legible.
 
-    La TELA, pero', deve contenere l'oggetto. Fino al 2026-07-29 non lo conteneva: l'asse 3D
-    deborda dalla figura di proposito (in prospettiva la camera allontana l'oggetto, e senza
-    questo il pannello resterebbe un francobollo accanto alla legenda), ma il rect era tanto
-    grande che il pannello stesso finiva oltre il bordo -- 11% del lato inferiore e 4% del
-    destro coperti d'inchiostro nella vista di buckling, 5% del superiore in quella modale.
-    `pdfcrop` non li recupera: taglia il bianco, non ricostruisce l'inchiostro mai disegnato.
-    La correzione NON tocca vista, focale, prospettiva ne' il rapporto fra legenda e oggetto,
-    che sono calibrati sulle figure del coautore: allarga la tela e trasla il contenuto,
-    lasciando ogni elemento alla stessa dimensione ASSOLUTA in pollici. Le costanti qui sotto
-    sono quelle vecchie riportate sulla tela nuova (misura in
-    `.sessions/*/scratch/layout_probe.py`, ingombro reale 4.15 x 1.67 in su una tela che era
-    4.1 x 1.72). Se si ritocca la vista, si rimisura l'ingombro e si rifanno: non si stringe
-    la tela finche' "sembra a posto"."""
+    The CANVAS, however, must contain the object. Until 2026-07-29 it did not: the 3D axes
+    overflow the figure on purpose (in perspective the camera moves the object away, and without
+    this the panel would remain a postage stamp next to the legend), but the rect was so
+    large that the panel itself ended up beyond the edge -- 11% of the lower side and 4% of the
+    right one covered in ink in the buckling view, 5% of the upper one in the modal view.
+    `pdfcrop` does not recover them: it trims white, it does not rebuild ink that was never drawn.
+    The fix does NOT touch view, focal length, perspective nor the ratio between legend and object,
+    which are calibrated on the co-author's figures: it widens the canvas and shifts the content,
+    leaving every element at the same ABSOLUTE size in inches. The constants below
+    are the old ones carried over to the new canvas (measured in
+    a working measurement script, `layout_probe.py`, not in the bundle: real footprint 4.15 x 1.67 in on a canvas that was
+    4.1 x 1.72). If the view is touched, the footprint is measured again and they are redone: the canvas
+    is not tightened until it "looks right"."""
     fig = plt.figure(figsize=figsize)
     ax = fig.add_axes(list(rect), projection='3d')
     LX, LY, zr = A.draw_deformed_surface(fig, ax, xy, U, mag, elev=elev, azim=azim,
@@ -267,13 +267,13 @@ def draw_field(ax, tri, values, label, cmap=FIELD_CMAP, levels=18, fmt=None):
 
 
 def clip_loss(fig, dpi: int = 150) -> int:
-    """Pixel di inchiostro che il RITAGLIO DEGLI ASSI sta mangiando.
+    """Ink pixels that the AXES CLIPPING is eating.
 
-    mplot3d ritaglia al proprio riquadro, e quel riquadro e' il quadrato inscritto nel rect
-    passato ad `add_axes`, non il rect: un oggetto piu' largo che alto ne esce e viene tagliato
-    IN MEZZO ALLA TELA. Un controllo sull'inchiostro al bordo della figura non lo vede -- ha
-    detto "pulito" per due giri mentre gli angoli del solido sparivano davvero.
-    Qui si disegna due volte, con e senza `clip_on`, e si contano i pixel di differenza.
+    mplot3d clips to its own frame, and that frame is the square inscribed in the rect
+    passed to `add_axes`, not the rect: an object wider than tall comes out of it and is cut
+    IN THE MIDDLE OF THE CANVAS. A check on the ink at the figure border does not see it -- it
+    said "clean" for two rounds while the corners of the solid were really disappearing.
+    Here we draw twice, with and without `clip_on`, and count the pixels of difference.
     """
     import io
     from PIL import Image
@@ -298,20 +298,20 @@ def clip_loss(fig, dpi: int = 150) -> int:
 
 
 def save(fig, stem: str, paper_name: str | None = None, crop_margin: int = 7) -> None:
-    """Scrive il PDF vettoriale (+ un PNG a 600 dpi), lo ritaglia e lo porta nel paper.
+    """Write the vector PDF (+ a 600 dpi PNG), crop it and bring it into the paper.
 
-    Il ritaglio serve perche' una vista assonometrica lascia molto bianco attorno
-    all'oggetto: senza, `\\includegraphics[width=\\linewidth]` scala il bianco e il pannello
-    stampa piccolo. `pdfcrop` (TeX Live, gia' necessario per compilare il manoscritto) lo
-    fa senza rasterizzare; se manca, si tiene il PDF intero e lo si dice.
+    The crop is needed because an axonometric view leaves a lot of white around
+    the object: without it, `\\includegraphics[width=\\linewidth]` scales the white and the panel
+    prints small. `pdfcrop` (TeX Live, already needed to compile the manuscript) does it
+    without rasterising; if it is missing, the whole PDF is kept and this is stated.
 
-    `crop_margin` e' in punti ed e' salito da 3 a 7 il 2026-07-29: a 3 pt il pannello
-    arrivava praticamente al bordo dell'immagine e, accanto alle figure del coautore -- che
-    hanno bianco su tutti i lati -- si leggeva come TAGLIATO anche quando era intero
-    (rilievo dell'utente sulla figura 3). 7 pt sono i 0,1 pollici di margine con cui la tela
-    e' dimensionata: PNG e PDF cosi' respirano uguale. Il margine si paga in dimensione di
-    stampa, perche' `width=\\linewidth` scala anche il bianco: per questo la figura 3 ha in
-    cambio i blocchi piu' grandi del 15%.
+    `crop_margin` is in points and went from 3 to 7 on 2026-07-29: at 3 pt the panel
+    came practically to the edge of the image and, next to the co-author's figures -- which
+    have white on all sides -- it read as CUT even when it was whole
+    (the user's remark on figure 3). 7 pt are the 0.1 inches of margin with which the canvas
+    is sized: PNG and PDF thus breathe equally. The margin is paid for in print
+    size, because `width=\\linewidth` scales the white too: that is why figure 3 has in
+    exchange blocks 15% larger.
     """
     lost = clip_loss(fig)
     if lost and '--force' not in sys.argv:
@@ -332,10 +332,10 @@ def save(fig, stem: str, paper_name: str | None = None, crop_margin: int = 7) ->
             shutil.move(str(cropped), str(pdf))
     else:
         print('  (pdfcrop assente: PDF non ritagliato, la figura stampera\' piu\' piccola)')
-    # ⚠️ La copia accanto al manoscritto si fa SOLO se il manoscritto c'e'. Prima era
-    # incondizionata: in un clone di composite-minply `ROOT.parent` e' la directory SOPRA il clone,
-    # e lo script ci scriveva dentro tre PDF, sporcando il filesystem di chi lo esegue. Stessa
-    # classe del difetto `parents[2]` corretto negli altri tre script delle figure.
+    # ⚠️ The copy next to the manuscript is made ONLY if the manuscript is there. Before it was
+    # unconditional: in a composite-minply clone `ROOT.parent` is the directory ABOVE the clone,
+    # and the script wrote three PDFs into it, dirtying the filesystem of whoever runs it. Same
+    # class as the `parents[2]` defect fixed in the other three figure scripts.
     if paper_name and (ROOT.parent / 'composite_opt.bib').is_file():
         shutil.copyfile(pdf, ROOT.parent / paper_name)
     elif paper_name:
@@ -359,7 +359,7 @@ def fig_buckling(prov: dict):
                         'paper_ccx': PAPER_BLF, 'paper_abaqus': PAPER_BLF_ABQ,
                         'plane_nodes': int(len(xy)), 'seconds': r['seconds']}
     fig, ax = mode_figure(xy, U, mag)
-    save(fig, 'fig_ref_buckling', 'RR_ref_buckling.pdf')
+    save(fig, 'fig_ref_buckling', 'ref_buckling.pdf')
     return blf
 
 
@@ -375,17 +375,17 @@ def fig_frequency(prov: dict):
     prov['frequency'] = {'f1_hz_ccx': round(f1_dat, 2), 'paper_ccx': PAPER_FREQ_HZ,
                          'paper_abaqus': PAPER_FREQ_ABQ, 'plane_nodes': int(len(xy)),
                          'seconds': r['seconds']}
-    # la frequenza annotata sotto il pannello, dove la stampa Abaqus: e' il nostro valore
-    # arrotondato al decimale che il paper porta in tab:validation (628.0 Hz)
-    # vista calibrata sulla SUA figura 2, che guarda il pannello quasi in vera forma
-    # tela 3.87 x 1.865: l'ingombro misurato e' 3.83 x 1.825 in (era 4.1 x 1.95, e il modo
-    # sbordava di 0.02 in in alto e a sinistra)
+    # the frequency annotated under the panel, where Abaqus prints it: it is our value
+    # rounded to the decimal that the paper carries in tab:validation (628.0 Hz)
+    # view calibrated on HIS figure 2, which looks at the panel almost in true shape
+    # canvas 3.87 x 1.865: the measured footprint is 3.83 x 1.825 in (it was 4.1 x 1.95, and the mode
+    # overflowed by 0.02 in at the top and on the left)
     fig, ax = mode_figure(xy, U, mag, note=f'Freq = {f1_dat:8.2f}    (cycles/time)',
                           figsize=(3.87, 1.865), elev=A.ELEV_FREQ, azim=A.AZIM_FREQ,
                           rect=(0.0739, -0.3389, 1.1018, 1.6938), roll=A.ROLL_FREQ,
                           legend_xy=(0.0262, 0.0898), triad_xy=(0.3282, 0.0689),
                           triad_len=0.0551, note_xy=(0.6672, 0.0375))
-    save(fig, 'fig_ref_frequency', 'RR_ref_frequency.pdf')
+    save(fig, 'fig_ref_frequency', 'ref_frequency.pdf')
     return f1_dat
 
 
@@ -393,7 +393,7 @@ def fig_stress(prov: dict, quick: bool = False):
     """sigma_11 on the loaded surface and peak peel sigma_33 through the thickness, S1."""
     from fe.interlaminar import _parse_stress_grid
     sload = R.STATIC_LOAD
-    nx, ny = (10, 5) if quick else (20, 10)      # --quick: mesh IN PIANO piu' grossa
+    nx, ny = (10, 5) if quick else (20, 10)      # --quick: coarser IN-PLANE mesh
     deck, nx, ny, nz = make_solid_deck(SEQ, axial=sload['axial'], side=sload['side'],
                                        nx=nx, ny=ny)
     print(f'  solido C3D8I: {(nx+1)*(ny+1)*(nz+1)} nodi, {nx*ny*nz} elementi -- ccx...')
@@ -403,7 +403,7 @@ def fig_stress(prov: dict, quick: bool = False):
     sig = _parse_stress_grid(r['frd'], nx, ny, nz)            # (i,j,k,6): xx yy zz xy yz zx
     X = np.linspace(0, R.LX, nx + 1)
     Y = np.linspace(0, R.LY, ny + 1)
-    s11_surf = sig[:, :, nz, 0]                              # superficie esterna z=+h
+    s11_surf = sig[:, :, nz, 0]                              # outer surface z=+h
     s33_peak = sig[:, :, :, 2].max(axis=2)                    # worst tensile peel over z
     prov['stress'] = {
         'load_case': 'S1', 'loads_N': sload, 'nx': nx, 'ny': ny, 'nz': nz,
@@ -412,47 +412,47 @@ def fig_stress(prov: dict, quick: bool = False):
         's33_peak_MPa': [round(float(s33_peak.min()), 2), round(float(s33_peak.max()), 2)],
         'allowables_MPa': {'in_plane': 700.0, 'peel': 10.0},
         'seconds': r['seconds']}
-    # Due blocchi in assonometria, come li stampava il coautore: sopra sigma_11, sotto il
-    # peel. Le facce esterne portano il campo VERO su ognuna, quindi la legenda copre il
-    # min-max del volume; per sigma_11 coincide con quello di superficie (0 e 370.7 MPa),
-    # per il peel il minimo di volume (-1.3) e' piu' basso di quello di superficie.
+    # Two blocks in axonometric view, as the co-author printed them: sigma_11 above, the
+    # peel below. The outer faces carry the TRUE field on each of them, so the legend covers the
+    # min-max of the volume; for sigma_11 it coincides with the surface one (0 and 370.7 MPa),
+    # for the peel the volume minimum (-1.3) is lower than the surface one.
     from fe.interlaminar import PLY_T
     Zc = np.linspace(0, nz * PLY_T, nz + 1)
-    # Gli assi 3D si SOVRAPPONGONO di proposito (sono trasparenti): un'assonometria lascia
-    # molto vuoto sopra e sotto l'oggetto, e senza la sovrapposizione i due blocchi si
-    # allontanano tanto da far crescere il reso di una pagina.
-    # Storia di questa tela, perche' i numeri non si tocchino a occhio.
-    # Era 4.1 x 2.45 in mentre l'ingombro reale e' 4.27 x 2.735: i due blocchi USCIVANO dalla
-    # figura -- 22% del lato superiore, 20% dell'inferiore e 38% del destro coperti
-    # d'inchiostro, cioe' gli angoli del solido erano troncati davvero (rilievo dell'utente,
-    # 2026-07-29 mattina). Primo giro: tela a 4.31 x 2.775, che li conteneva -- ma di 0,017
-    # pollici, e con `pdfcrop --margins 3` il solido arrivava al bordo dell'immagine. Accanto
-    # alle figure del coautore, che hanno bianco su tutti i lati, continuava a leggersi come
-    # tagliato (secondo rilievo dell'utente, stesso giorno), e stampava piu' piccolo del suo.
-    # Secondo giro: blocchi +15% e margine bianco vero di 0.1 in, con `crop_margin=7 pt` in
-    # `save()` perche' pdfcrop non se lo rimangi.
-    # Terzo giro, quello attuale (richiesta dell'utente: figura piu' alta, legenda piu'
-    # grande, blocchi un pelo piu' piccoli cosi' gli angoli restano larghi). Blocchi
-    # riportati a +5%, legende da 4.2 a **5.6 pt**, e i due assi separati di **1.60 in**
-    # invece di 1.37: e' la separazione a far crescere l'ALTEZZA, che a `width=\linewidth`
-    # e' l'unico modo di occupare piu' spazio a parita' di colonna. Rapporto
-    # larghezza/altezza da 1.55 a **1.40** (quello del coautore e' 1.45), e il blocco occupa
-    # il 74% della larghezza invece dell'80% -- il suo ne occupa il 75%.
-    # I rect NON sono stimati: li calcola `fig3_candidate.py` (copia in
-    # review_meeting_2026-07-29/) misurando l'inchiostro su una tela quintupla e centrando
-    # ogni legenda sul proprio blocco. Se si cambia la vista o il corpo delle legende si
-    # rilancia quello e si riportano i numeri, non si aggiustano a occhio.
-    # Quarto giro: **i rect sono QUADRATI, e non e' un dettaglio**. mplot3d ritaglia al
-    # quadrato inscritto nel rect (lato = il lato minore), centrato: i rect larghi e bassi dei
-    # giri precedenti non allargavano niente, spostavano il quadrato, e le estremita' del
-    # blocco -- proiettato il 2,9% piu' largo del quadrato -- venivano tagliate in mezzo alla
-    # tela. E' il taglio che l'utente vedeva e che i controlli sul bordo della figura non
-    # potevano trovare. Ora `draw_solid_block(pad=0.10)` allontana la camera quel tanto che
-    # basta perche' il blocco stia dentro (93,6% del lato, 3,2% di aria per parte) e `save()`
-    # ha il gate che conta i pixel persi dal ritaglio: se ne perde uno, si ferma.
-    # Numeri da `fig3_candidate.py` (copia in review_meeting_2026-07-29/): blocco largo
-    # 3,25 in -- un altro 11% in meno, come chiesto -- e la tela cresce in altezza
-    # (rapporto 1,29 contro 1,40 di prima; il coautore sta a 1,45).
+    # The 3D axes OVERLAP on purpose (they are transparent): an axonometric view leaves
+    # a lot of emptiness above and below the object, and without the overlap the two blocks
+    # move so far apart that the page height taken by the figure grows.
+    # History of this canvas, so that the numbers are not touched by eye.
+    # It was 4.1 x 2.45 in while the real footprint is 4.27 x 2.735: the two blocks WENT OUT of the
+    # figure -- 22% of the upper side, 20% of the lower and 38% of the right one covered
+    # in ink, i.e. the corners of the solid were really truncated (the user's remark,
+    # 2026-07-29 morning). First round: canvas at 4.31 x 2.775, which contained them -- but by 0.017
+    # inches, and with `pdfcrop --margins 3` the solid came to the edge of the image. Next
+    # to the co-author's figures, which have white on all sides, it still read as
+    # cut (the user's second remark, same day), and printed smaller than his.
+    # Second round: blocks +15% and a true white margin of 0.1 in, with `crop_margin=7 pt` in
+    # `save()` because pdfcrop does not eat it.
+    # Third round, the current one (user's request: taller figure, larger legend, blocks a touch
+    # smaller so the corners stay wide). Blocks
+    # brought back to +5%, legends from 4.2 to **5.6 pt**, and the two axes separated by **1.60 in**
+    # instead of 1.37: it is the separation that makes the HEIGHT grow, which at `width=\linewidth`
+    # is the only way to occupy more space at equal column. Width/height ratio
+    # from 1.55 to **1.40** (the co-author's is 1.45), and the block occupies
+    # 74% of the width instead of 80% -- his occupies 75%.
+    # The rects are NOT estimated: `fig3_candidate.py` (copy in
+    # review_meeting_2026-07-29/) computes them, measuring the ink on a fivefold canvas and centring
+    # each legend on its own block. If the view or the legend text size is changed, that is
+    # rerun and the numbers carried over, they are not adjusted by eye.
+    # Fourth round: **the rects are SQUARES, and this is not a detail**. mplot3d clips to the
+    # square inscribed in the rect (side = the shorter side), centred: the wide, low rects of the
+    # previous rounds did not widen anything, they moved the square, and the ends of the
+    # block -- projected 2.9% wider than the square -- were cut in the middle of the
+    # canvas. This is the cut the user saw and that the checks on the figure border
+    # could not find. Now `draw_solid_block(pad=0.10)` moves the camera away just enough
+    # for the block to fit (93.6% of the side, 3.2% of air on each side) and `save()`
+    # has the gate that counts the pixels lost by clipping: if it loses one, it stops.
+    # Numbers from `fig3_candidate.py` (copy in review_meeting_2026-07-29/): block
+    # 3.25 in wide -- another 11% less, as requested -- and the canvas grows in height
+    # (ratio 1.29 against the previous 1.40; the co-author is at 1.45).
     figsize = (4.310, 3.340)
     fig = plt.figure(figsize=figsize)
     ax1 = fig.add_axes([0.1819, 0.2154, 0.8054, 1.0393], projection='3d')
@@ -461,7 +461,7 @@ def fig_stress(prov: dict, quick: bool = False):
     ax2 = fig.add_axes([0.1819, -0.2696, 0.8054, 1.0393], projection='3d')
     b2 = A.draw_solid_block(ax2, sig[..., 2], X, Y, Zc)
     A.legend_box(fig, 'S, S33 [MPa]', b2, xy=(0.0464, 0.0605), fmt='{:.1f}', fontsize=5.6)
-    save(fig, 'fig_ref_stress', 'RR_ref_stress.pdf')
+    save(fig, 'fig_ref_stress', 'ref_stress.pdf')
     prov['stress']['s11_volume_MPa'] = [round(float(sig[..., 0].min()), 1),
                                         round(float(sig[..., 0].max()), 1)]
     prov['stress']['s33_volume_MPa'] = [round(float(sig[..., 2].min()), 2),

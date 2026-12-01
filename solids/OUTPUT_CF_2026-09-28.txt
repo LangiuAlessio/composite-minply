@@ -1,0 +1,48 @@
+CF campaign, budget 2000, seeds 30
+   block    arm   inadm   hits  M2med    M4med   gen ms
+  -- S4 L1: best 12.5180 target 12.3929
+    S4L1   P1GA    0.0%   0/30   2001  12.1837    3.155
+    S4L1  P1ACO   48.3%   2/30   2001  11.9768    0.154
+    S4L1   GACO    0.0%  28/30    174  12.4654    0.196
+    S4L1    GGA    0.0%  20/30   1574  12.4182    0.370
+  -- S4 L2: best 10.8323 target 10.7240
+    S4L2   P1GA    0.0%   6/30   2001  10.6506    2.868
+    S4L2  P1ACO   53.3%   7/30   2001  10.3555    0.141
+    S4L2   GACO    0.0%  30/30     64  10.8291    0.212
+    S4L2    GGA    0.0%  30/30    574  10.8273    0.346
+  -- S8 L1: best 12.9581 target 12.8285
+    S8L1   P1GA    0.0%   0/30   2001  12.5376  383.636
+    S8L1  P1ACO   37.1%   0/30   2001  11.0869    0.226
+    S8L1   GACO    0.0%  25/30    300  12.8967    0.320
+    S8L1    GGA    0.0%   0/30   2001  12.6385    0.703
+  -- S8 L2: best 11.1938 target 11.0819
+    S8L2   P1GA    0.0%   0/30   2001  10.6693  402.490
+    S8L2  P1ACO   34.4%   0/30   2001   7.9033    0.186
+    S8L2   GACO    0.0%  29/30    152  11.1684    0.336
+    S8L2    GGA    0.0%   1/30   2001  10.9581    0.565
+
+HF1 GACO fewer evaluations to target than P1ACO (one-sided, Holm, >=3/4)
+  S4 L1: p_Holm=2.00e-04
+  S4 L2: p_Holm=2.00e-04
+  S8 L1: p_Holm=2.00e-04
+  S8 L2: p_Holm=2.00e-04
+  -> HF1 CONFIRMED (4/4)
+
+HF2 GACO final best >= P1ACO (one-sided greater, Holm, >=3/4)
+  S4 L1: p_Holm=2.00e-04
+  S4 L2: p_Holm=2.00e-04
+  S8 L1: p_Holm=2.00e-04
+  S8 L2: p_Holm=2.00e-04
+  -> HF2 CONFIRMED (4/4)
+
+HF3 GACO vs P1GA: M2 and M4 two-sided (uncorrected); generation time ratio on S8
+  S4 L1: M2 p=5e-05  M4 p=5e-05 (med GACO 12.4654 vs P1GA 12.1837)  gen ratio P1GA/GACO 16.1x
+  S4 L2: M2 p=5e-05  M4 p=5e-05 (med GACO 10.8291 vs P1GA 10.6506)  gen ratio P1GA/GACO 13.5x
+  S8 L1: M2 p=5e-05  M4 p=5e-05 (med GACO 12.8967 vs P1GA 12.5376)  gen ratio P1GA/GACO 1200.1x  -> time criterion MET
+  S8 L2: M2 p=5e-05  M4 p=5e-05 (med GACO 11.1684 vs P1GA 10.6693)  gen ratio P1GA/GACO 1198.9x  -> time criterion MET
+
+HF4 ranking by median M4 (descriptive)
+  S4 L1: GACO 12.465 > GGA 12.418 > P1GA 12.184 > P1ACO 11.977
+  S4 L2: GACO 10.829 > GGA 10.827 > P1GA 10.651 > P1ACO 10.355
+  S8 L1: GACO 12.897 > GGA 12.638 > P1GA 12.538 > P1ACO 11.087
+  S8 L2: GACO 11.168 > GGA 10.958 > P1GA 10.669 > P1ACO 7.903

@@ -37,9 +37,9 @@ run() {   # run <module> <what it reproduces>
   local t0 t1 rc
   t0=$(date +%s)
   set +e
-  # ⚠️ NON fra virgolette: uno step puo' portarsi dietro i propri argomenti (exp9 vuole `--all`,
-  # senza il quale non scrive exp9_all_sources.json e la figura che lo legge fallisce). Quotato,
-  # `-m` riceverebbe "modulo --all" come unico nome di modulo.
+  # ⚠️ NOT in quotes: a step may carry its own arguments (exp9 needs `--all`, without which it
+  # does not write exp9_all_sources.json and the figure that reads it fails). Quoted,
+  # `-m` would receive "module --all" as the single module name.
   # shellcheck disable=SC2086
   python3 -u -m $1
   rc=$?
@@ -64,8 +64,8 @@ QUICK=(
   "experiments.exp1_abaqus_validation|tab:validation, buckling rows"
   "experiments.exp2_crossply_baseline|60-ply cross-ply anchor (VALIDATION.md)"
   "experiments.exp6_haftka_walsh|fig:bench, Haftka-Walsh global optima"
-  "experiments.exp7_fe_certification|exhaustive N=8 certification (Section 3.5)"
-  "experiments.exp8_robustness|buckling-evaluator robustness (Section 3.5)"
+  "experiments.exp7_fe_certification|exhaustive N=8 certification (toolchain)"
+  "experiments.exp8_robustness|buckling-evaluator robustness (toolchain)"
   "experiments.exp9_experimental_validation --all|tab:experimental + fig:experimental"
   "experiments.exp14_isotropic_canaries|isotropic canaries (the verification-layer section)"
   "experiments.exp18_reference_load_screen|reference-load screen, 4th failure mode (the verification-layer section) + abstract"
